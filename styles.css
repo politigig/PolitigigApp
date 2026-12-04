@@ -493,3 +493,9 @@ details.districts summary { cursor: pointer; font-weight: 650; font-size: .88rem
 .tx-tip { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-left: 4px solid var(--accent); border-radius: 10px;
   padding: 10px 12px; font-size: .86rem; margin: 0 0 10px; }
 .tx-quote { margin-top: 8px; }
+
+/* Offline banner */
+.offline-bar { position: sticky; top: calc(var(--appbar-h) + var(--safe-t)); z-index: 39; display: flex; align-items: center; gap: 8px;
+  background: var(--ink); color: var(--surface); font-size: .8rem; font-weight: 600; padding: 8px 14px; }
+.offline-bar svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.offline-bar[hidden] { display: none; }

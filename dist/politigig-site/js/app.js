@@ -1011,6 +1011,34 @@
     if (state.mode === "ok") renderOK();
   }
 
+  // ---------- remember where the person was (restored on next launch, works offline) ----------
+  const UI_KEY = "pg-ui";
+  const ui = store.get(UI_KEY) ? (() => { try { return JSON.parse(store.get(UI_KEY)); } catch (e) { return {}; } })() : {};
+  function saveUI() {
+    store.set(UI_KEY, JSON.stringify({ hash: location.hash, mode: state.mode, year: state.year, level: state.level,
+      okTab, okRace, okView, okCounty, okCity }));
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveUI(); });
+  window.addEventListener("pagehide", saveUI);
+  window.addEventListener("hashchange", saveUI);
+  if (ui.okTab) okTab = ui.okTab;
+  if (ui.okRace) okRace = ui.okRace;
+  if (ui.okView) okView = ui.okView;
+  if (ui.okCounty) okCounty = ui.okCounty;
+  if (ui.okCity) okCity = ui.okCity;
+  if ((!location.hash || location.hash === "#") && ui.hash && /^#\/(home|services|results|tools|account)/.test(ui.hash)) {
+    history.replaceState(null, "", ui.hash.split("?")[0]);
+  }
+  if (!/mode=/.test(location.hash) && ui.mode && ui.mode !== "pres") pendingMode = ui.mode;
+
+  // ---------- offline banner + keep saved data ----------
+  const offlineBar = $("#offlineBar");
+  const showOnline = () => { offlineBar.hidden = navigator.onLine; };
+  window.addEventListener("online", showOnline); window.addEventListener("offline", showOnline);
+  showOnline();
+  // ask the browser not to clear the app's saved files and data when the device is low on space
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
+
   // ---------- load ----------
   route();
   buildColors();
@@ -1026,11 +1054,13 @@
       renderHome(); renderResults();
       const okTag = document.getElementById("okPromoTag");
       if (okTag && ok) okTag.textContent = `Nov 3, 2026 · ${ok.status === "official" ? "Official results" : "Unofficial"}`;
+      if (ui.level === "county" && state.level !== "county") setLevel("county");
+      if (ui.year && ui.year !== state.year && YEARS.includes(ui.year)) setYear(ui.year);
       if (pendingMode) { setMode(pendingMode); pendingMode = null; }
     })
     .catch((err) => {
       console.error(err);
-      $("#homeLatest").innerHTML = '<div class="skeleton">Election data could not be loaded. Check your connection.</div>';
+      $("#homeLatest").innerHTML = '<div class="skeleton">Election data isn\'t saved on this device yet. Open the app once with an internet connection and it will work offline after that.</div>';
     });
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {

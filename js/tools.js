@@ -20,32 +20,67 @@
     tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Routing <a href="https://project-osrm.org/">OSRM</a>'
   };
-  const geoCache = new Map();
+  // Address and route lookups are remembered on this device (localStorage), so trips that
+  // were calculated before work again with no connection.
+  const OFFLINE_MSG = "You're offline, and this route hasn't been looked up on this device before. " +
+    "Enter the one-way miles under More options, or try again when you're connected.";
+  const lookupStore = (key, max) => ({
+    load() { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { return {}; } },
+    get(k) { return this.load()[k]; },
+    put(k, v) {
+      const all = this.load(); delete all[k]; all[k] = v;
+      const keys = Object.keys(all); keys.slice(0, Math.max(0, keys.length - max)).forEach((x) => delete all[x]); // keep the newest
+      try { localStorage.setItem(key, JSON.stringify(all)); } catch (e) { /* storage full or unavailable */ }
+    }
+  });
+  const geoCache = lookupStore("pg-geo-cache", 300);
+  const routeCache = lookupStore("pg-route-cache", 100);
   let lastGeocode = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
   async function geocode(address) {
-    const key = address.trim().toLowerCase();
-    if (geoCache.has(key)) return geoCache.get(key);
+    const key = address.trim().toLowerCase().replace(/\s+/g, " ");
+    const hit0 = geoCache.get(key);
+    if (hit0) return hit0;
+    if (isOffline()) throw new Error(OFFLINE_MSG);
     const wait = 1100 - (Date.now() - lastGeocode);
     if (wait > 0) await sleep(wait);
     lastGeocode = Date.now();
-    const res = await fetch(Provider.geocodeUrl(address), { headers: { Accept: "application/json" } });
+    let res;
+    try { res = await fetch(Provider.geocodeUrl(address), { headers: { Accept: "application/json" } }); }
+    catch (e) { throw new Error(OFFLINE_MSG); }
     if (!res.ok) throw new Error(`Address lookup failed (${res.status}). Try again in a moment.`);
     const hits = await res.json();
     if (!hits.length) throw new Error(`We couldn't find “${address}”. Try adding the city and state.`);
     const hit = { lat: +hits[0].lat, lon: +hits[0].lon, label: hits[0].display_name };
-    geoCache.set(key, hit);
+    geoCache.put(key, hit);
     return hit;
   }
 
+  // keep at most ~300 points of the route line so saved routes stay small
+  function slim(geometry) {
+    const c = geometry.coordinates, step = Math.max(1, Math.ceil(c.length / 300));
+    const out = c.filter((_, i) => i % step === 0);
+    if (out[out.length - 1] !== c[c.length - 1]) out.push(c[c.length - 1]);
+    return { type: "LineString", coordinates: out.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]) };
+  }
+
   async function route(points) {
-    const res = await fetch(Provider.routeUrl(points));
+    const key = points.map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
+    const hit0 = routeCache.get(key);
+    if (hit0) return hit0;
+    if (isOffline()) throw new Error(OFFLINE_MSG);
+    let res;
+    try { res = await fetch(Provider.routeUrl(points)); }
+    catch (e) { throw new Error(OFFLINE_MSG); }
     if (!res.ok) throw new Error(`Route lookup failed (${res.status}). Try again, or enter the miles under More options.`);
     const data = await res.json();
     if (data.code !== "Ok" || !data.routes || !data.routes.length) throw new Error("No driving route was found between those addresses.");
     const r = data.routes[0];
-    return { miles: r.distance / METERS_PER_MILE, seconds: r.duration, geometry: r.geometry };
+    const out = { miles: r.distance / METERS_PER_MILE, seconds: r.duration, geometry: slim(r.geometry) };
+    routeCache.put(key, out);
+    return out;
   }
 
   // ---------- Form ----------
@@ -121,6 +156,7 @@
       }
     } catch (err) {
       showError(err.message || "Something went wrong. Check your connection and try again.");
+      if (err.message === OFFLINE_MSG) { const more = form.querySelector(".more"); if (more) more.open = true; }
       btn.disabled = false; btn.textContent = "Calculate gas cost";
       return;
     }
