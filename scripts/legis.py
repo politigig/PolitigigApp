@@ -11,8 +11,14 @@ def party_from(s):
 def rows(wikitext):
     i = wikitext.find("Summary of elections")
     if i < 0: return []
-    t0 = wikitext.find("{|", i); t1 = wikitext.find("\n|}", t0)
-    table = wikitext[t0:t1]
+    table = ""
+    t0 = wikitext.find("{|", i)
+    while t0 >= 0:  # several tables can follow the heading (e.g. party totals); take the per-district one
+        t1 = wikitext.find("\n|}", t0)
+        cand = wikitext[t0:t1]
+        if "Incumbent" in cand and "District" in cand: table = cand; break
+        t0 = wikitext.find("{|", t1)
+    if not table: return []
     out = []
     for raw in re.split(r"\n\|-[^\n]*", table)[1:]:
         # cells: lines starting with "|" (not "|}" / "|-"), allowing nested templates spanning lines
@@ -48,11 +54,13 @@ def rows(wikitext):
             name = parse.clean(re.sub(r"\{\{aye\}\}", "", name_raw, flags=re.I))
             if name: cands.append({"name": name, "party": party_from(m.group(1)), "winner": win})
         for c in cands:
-            m2 = re.search(r"\s*[-\u2013]\s*(\d+(?:\.\d+)?)%\s*$", c["name"])
+            m2 = re.search(r"\s*(?:[-\u2013]|\((?:Rep|Dem|Lib|Ind)\.?\))\s*(\d+(?:\.\d+)?)%\s*$", c["name"])
             c["primaryPct"] = float(m2.group(1)) if m2 else None
             if m2: c["name"] = c["name"][:m2.start()].strip()
         st = status.lower()
         note = None
+        if any(c["winner"] for c in cands) and len({c["party"] for c in cands}) == 1 and all(c["primaryPct"] is not None for c in cands) and len(cands) > 1:
+            note = "Decided in the primary"
         if not any(c["winner"] for c in cands) and any(c["primaryPct"] is not None for c in cands) and "elected" in st:
             top = max(cands, key=lambda c: c["primaryPct"] or 0)
             top["winner"] = True; note = "Decided in the primary"

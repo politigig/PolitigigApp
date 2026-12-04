@@ -10,6 +10,7 @@ A mobile app for Politigig, built as an installable web app (PWA). It works the 
   - **Oklahoma**:
     - *Nov 3, 2026*: every race, including statewide offices, U.S. Senate and House, all 125 legislative seats, state questions and judicial retention.
     - *Local*: Oklahoma City and Tulsa mayor races (2009–2026) and Tulsa City Council (2022, 2024), with every round, including primaries and runoffs.
+    - *Map*: interactive county map with a timeline (and ▶ Play), Margin / Shift / Turnout views, county search and zoom, each county's full voting history, and Oklahoma City and Tulsa pins that open their local results.
     - *Past elections*: county maps colored by margin. Tap a county for its vote counts. Covers President 2008–2024, Governor 2010–2022 and U.S. Senate 2022. Below the map, every race result for that year from 2008 to 2024.
 - **Account**: log in to the Politigig portal at https://app.politigig.com (customers only), install the app, and choose Light, Dark or Auto appearance.
 
@@ -56,9 +57,10 @@ The scripts check what they import:
 Afterwards, review the changes with `git diff --stat data/` and bump the service worker cache version.
 
 **Missing results** (not on Wikipedia yet), to add from official exports later:
-- 21 of the 36 Nov 3, 2026 governor races
-- Oklahoma 2026: Lt. Governor, Attorney General, Treasurer, Auditor, Superintendent, Labor, Insurance and Corporation Commission, plus vote counts for SQ 845 and SQ 847
-- Oklahoma history: 2012 and 2016 Corporation Commission and state questions; 2014 Auditor, Insurance and Corporation Commission; 2024 state questions and House District 3; county tables for most U.S. Senate races
+- New York's Nov 3, 2026 governor race
+- Vote counts for Oklahoma's SQ 845 and SQ 847 (the outcomes are shown)
+- Oklahoma history: 2012 and 2016 Corporation Commission and state questions; 2014 Auditor, Insurance and Corporation Commission; 2024 state questions and House District 3; county tables for most U.S. Senate races and the 2026 races
+- Local: cities other than Oklahoma City and Tulsa, county offices and school boards
 
 ## Structure
 

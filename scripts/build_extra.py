@@ -81,6 +81,10 @@ for title, chamber in (("2026 Oklahoma Senate election", "State Senate"), ("2026
     ok["legislature"].append({"chamber": chamber, "source": wurl(title) if p else None,
                               "districts": sorted(legis.rows(p["wikitext"]), key=lambda r: r["district"]) if p else []})
 
+gp = page("2026 Oklahoma gubernatorial election")
+if gp and re.search(r"title\s*=\s*Official Results - General Election - November 3, 2026", gp["wikitext"]):
+    ok["status"] = "official"
+    ok["statusNote"] = "Official results from the Oklahoma State Election Board."
 json.dump(ok, open(os.path.join(OUT, "oklahoma-2026.json"), "w"), separators=(",", ":"))
 for g in ok["groups"]:
     for r in g["races"]:
@@ -96,6 +100,7 @@ if os.path.exists(plan_fn):
         r = race(t, "Governor", box_filter=lambda bt: not re.search(r"congress|senate|house|lieutenant|attorney", bt, re.I))
         r["year"] = y
         r["status"] = ("unofficial" if y == 2026 else "certified") if r["status"] == "reported" else "pending"
+        if s == "OK" and r["status"] == "unofficial" and ok.get("status") == "official": r["status"] = "certified"
         gov[s] = r
         print("GOV", s, y, r["status"], [(c["name"], c["party"], c.get("votes")) for c in r["candidates"]][:3])
     json.dump(gov, open(os.path.join(OUT, "governors.json"), "w"), separators=(",", ":"))

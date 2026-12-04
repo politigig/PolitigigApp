@@ -183,7 +183,7 @@
       (rest > 0 ? row("Others", rest, "var(--ink-3)", false) : "");
   }
   function govStatusLabel(r) {
-    return r.status === "unofficial" ? `${r.year} · Unofficial` : r.status === "certified" ? `${r.year} · Final` : `${r.year} · Pending`;
+    return r.status === "unofficial" ? `${r.year} · Latest count` : r.status === "certified" ? `${r.year} · Final` : `${r.year} · Pending`;
   }
 
   function setYear(y) {
@@ -354,7 +354,7 @@
       $("#stateBars").innerHTML = r.status === "pending" || !r.candidates.length
         ? `<p class="race-pending">Results for the ${r.year} governor's race have not been posted yet.</p>`
         : govRows(r, 5);
-      $("#sheetNote").innerHTML = (r.status === "unofficial" ? "Unofficial results; certification is still pending. " : "") +
+      $("#sheetNote").innerHTML = (r.status === "unofficial" ? "Latest available count; totals can change until the state certifies them. " : "") +
         (r.source ? `Source: <a href="${r.source}" rel="noopener">Wikipedia</a>` : "");
       return;
     }
@@ -532,7 +532,7 @@
         <div class="cand" style="--c:var(--dem)"><div class="party"><span>Democrat</span></div><div class="ev">${by("D")}</div><div class="ev-label">governor races won</div></div>
         <div class="cand" style="--c:var(--rep)"><div class="party"><span>Republican</span></div><div class="ev">${by("R")}</div><div class="ev-label">governor races won</div></div>
       </div>
-      <div class="status-banner"><div>Each state's <b>most recent</b> governor's race. ${r26.length} of ${n26.length} races from Nov 3, 2026 have results posted (unofficial).
+      <div class="status-banner"><div>Each state's <b>most recent</b> governor's race. ${r26.length} of ${n26.length} races from Nov 3, 2026 have results posted.
         ${other ? ` ${other} won by another party.` : ""}${pending ? ` ${pending} pending.` : ""}</div></div>`;
 
     const close = r26.slice().sort((a, b) => Math.abs(a.m ?? 1) - Math.abs(b.m ?? 1)).slice(0, 8);
@@ -553,7 +553,7 @@
             <td>${w ? `<span class="pd" style="--c:${partyVar(w.party)}"></span>${esc(w.name)}` : '<span class="race-pending">Pending</span>'}</td>
             <td class="num">${mg == null ? "—" : esc(w.party) + "+" + (mg * 100).toFixed(1)}</td></tr>`; }).join("")}</tbody>
       </table></div>
-      <p class="fineprint">Governor results compiled from Wikipedia, which cites state election offices. 2026 results are unofficial until each state certifies them.</p>`;
+      <p class="fineprint">Governor results compiled from Wikipedia, which cites state election offices. 2026 results show the latest available count and can change until each state certifies them.</p>`;
   }
   $("#govPanel").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { zoomToState(b.dataset.f); openSheet(b.dataset.f); } });
 
@@ -997,7 +997,7 @@
       ${ok.judicialRetention && ok.judicialRetention.summary ? `<h3 class="group-title">Judicial retention</h3>
         <div class="race-card"><p class="race-pending" style="color:var(--ink-2)">${esc(ok.judicialRetention.summary)}</p>
         <a class="race-src" href="${ok.judicialRetention.source}" rel="noopener">Source</a></div>` : ""}
-      <p class="fineprint">Compiled from Wikipedia, which cites the Oklahoma State Election Board's unofficial results. Legislative results show winners only.</p>`;
+      <p class="fineprint">Compiled from Wikipedia, which cites the Oklahoma State Election Board's ${ok.status === "official" ? "official" : "unofficial"} results. Legislative results show winners only.</p>`;
   }
 
   function renderResults() {
@@ -1024,6 +1024,8 @@
       countiesGeo = topojson.feature(us, us.objects.counties).features;
       stateMesh = topojson.mesh(us, us.objects.states, (a, b) => a !== b);
       renderHome(); renderResults();
+      const okTag = document.getElementById("okPromoTag");
+      if (okTag && ok) okTag.textContent = `Nov 3, 2026 · ${ok.status === "official" ? "Official results" : "Unofficial"}`;
       if (pendingMode) { setMode(pendingMode); pendingMode = null; }
     })
     .catch((err) => {
