@@ -239,3 +239,151 @@
   // Leaflet needs a size recalculation when the Tools tab becomes visible
   window.addEventListener("hashchange", () => { if (map && location.hash.startsWith("#/tools")) setTimeout(() => map.invalidateSize(), 100); });
 })();
+
+/* ---------- Tool switcher + instant calculators (canvassing, budget, mail) ---------- */
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const money0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const int = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+  const one = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  };
+  const seg = $("#toolSeg");
+  if (!seg) return;
+
+  // ----- switcher -----
+  function showTool(name) {
+    seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tool === name));
+    document.querySelectorAll(".tool-panel").forEach((p) => { p.hidden = p.dataset.tool !== name; });
+    store.set("pg-tool", name);
+    if (name === "gas") window.dispatchEvent(new Event("resize")); // let the route map resize if it exists
+  }
+  seg.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showTool(b.dataset.tool); });
+  showTool(store.get("pg-tool", "gas"));
+
+  // ----- shared helpers -----
+  const n = (id) => { const v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? v : null; };
+  const pos = (id) => { const v = n(id); return v && v > 0 ? v : null; };
+  function stat(label, value, sub) { return `<div><b>${value}</b><span>${label}${sub ? `<br>${sub}` : ""}</span></div>`; }
+  function rows(list) { return `<ul class="gas-breakdown">${list.filter(Boolean).map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join("")}</ul>`; }
+  function hint(text) { return `<p class="calc-hint">${text}</p>`; }
+  function hero(label, value, sub) {
+    return `<div class="gas-total"><span class="gas-label">${label}</span><span class="gas-amount">${value}</span>${sub ? `<span class="gas-sub">${sub}</span>` : ""}</div>`;
+  }
+  function copyBtn(text) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-plain btn-block calc-copy"; b.textContent = "Copy summary";
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(text); b.textContent = "Copied ✓"; }
+      catch (e) { b.textContent = "Couldn't copy on this device"; }
+      setTimeout(() => (b.textContent = "Copy summary"), 1800);
+    };
+    return b;
+  }
+  function wire(name, compute) {
+    const card = document.querySelector(`[data-calc="${name}"]`);
+    const inputs = [...card.querySelectorAll("input")];
+    const saved = store.get(`pg-calc-${name}`, {});
+    inputs.forEach((i) => { if (saved[i.id] != null) i.value = saved[i.id]; });
+    const run = () => {
+      store.set(`pg-calc-${name}`, Object.fromEntries(inputs.map((i) => [i.id, i.value])));
+      compute();
+    };
+    inputs.forEach((i) => i.addEventListener("input", run));
+    run();
+  }
+  function render(el, html, summary) {
+    el.innerHTML = html;
+    if (summary) el.appendChild(copyBtn(summary));
+  }
+
+  // ----- canvassing planner -----
+  wire("canvass", () => {
+    const el = $("#cvResult");
+    const doors = pos("#cvDoors"), rate = pos("#cvRate"), shift = pos("#cvShift"), vols = pos("#cvVols"), days = pos("#cvDays"), contact = n("#cvContact");
+    if (!doors || !rate) return render(el, hint("Enter how many doors you need to knock and how many doors a volunteer covers per hour."));
+    const hours = doors / rate;
+    const shifts = shift ? Math.ceil(hours / shift) : null;
+    const perShift = shift ? rate * shift : null;
+    const daysNeeded = shifts && vols ? Math.ceil(shifts / Math.round(vols)) : null;
+    const volsNeeded = shifts && days ? Math.ceil(shifts / Math.round(days)) : null;
+    const convos = contact != null && contact > 0 ? doors * Math.min(contact, 100) / 100 : null;
+    const html = hero("Volunteer hours needed", int.format(Math.ceil(hours)), `${int.format(doors)} doors at ${one.format(rate)} doors per hour`) +
+      `<div class="okx-stats gas-stats">
+        ${stat("shifts needed", shifts != null ? int.format(shifts) : "—", shift ? `${one.format(shift)}-hour shifts` : "add shift length")}
+        ${stat("days with your volunteers", daysNeeded != null ? int.format(daysNeeded) : "—", vols ? `${int.format(vols)} per day` : "add volunteers")}
+        ${stat("volunteers per day", volsNeeded != null ? int.format(volsNeeded) : "—", days ? `to finish in ${int.format(days)} days` : "add a deadline")}
+      </div>` +
+      rows([
+        perShift && ["Doors per shift", int.format(perShift)],
+        vols && perShift && ["Doors per day (all volunteers)", int.format(perShift * Math.round(vols))],
+        daysNeeded && days && ["Deadline check", daysNeeded <= days ? `On track (${int.format(days - daysNeeded)} days to spare)` : `Short by ${int.format(daysNeeded - days)} days`],
+        convos != null && ["Expected conversations", int.format(convos)]
+      ]);
+    const summary = [`Canvassing plan: ${int.format(doors)} doors at ${one.format(rate)}/hour = ${int.format(Math.ceil(hours))} volunteer hours`,
+      shifts != null && `${int.format(shifts)} shifts of ${one.format(shift)} hours`,
+      daysNeeded != null && `${int.format(daysNeeded)} days with ${int.format(vols)} volunteers per day`,
+      volsNeeded != null && `${int.format(volsNeeded)} volunteers per day to finish in ${int.format(days)} days`,
+      convos != null && `about ${int.format(convos)} conversations`].filter(Boolean).join("; ") + ".";
+    render(el, html, summary);
+  });
+
+  // ----- budget & cost per vote -----
+  wire("budget", () => {
+    const el = $("#bgResult");
+    const budget = pos("#bgBudget"), turnout = pos("#bgTurnout"), cands = Math.max(2, Math.round(pos("#bgCands") || 2)), share = pos("#bgShare"), got = pos("#bgVotes");
+    if (!turnout) return render(el, hint("Enter the number of votes you expect to be cast to find your win number."));
+    const win = share ? Math.ceil(turnout * Math.min(share, 100) / 100) : Math.floor(turnout / 2) + 1;
+    const perVote = budget ? budget / win : null;
+    const html = hero("Win number", int.format(win), share ? `${one.format(share)}% of ${int.format(turnout)} votes` : `50% + 1 of ${int.format(turnout)} votes`) +
+      `<div class="okx-stats gas-stats">
+        ${stat("budget per needed vote", perVote != null ? money.format(perVote) : "—", budget ? "" : "add your budget")}
+        ${stat("actual cost per vote", got && budget ? money.format(budget / got) : "—", got ? "" : "after the election")}
+        ${stat("actual vote share", got ? one.format(got / turnout * 100) + "%" : "—", got ? (got >= win ? "reached win number" : `${int.format(win - got)} short`) : "")}
+      </div>` +
+      rows([
+        budget && ["Budget", money0.format(budget)],
+        ["Votes needed to win", int.format(win)],
+        budget && share == null && cands > 2 && ["With " + cands + " candidates", "Fewer than 50% may win. Set a target share."],
+        budget && ["Budget per 1,000 votes cast", money.format(budget / turnout * 1000)]
+      ]);
+    const summary = `Win number: ${int.format(win)} of ${int.format(turnout)} expected votes` +
+      (perVote != null ? `; ${money.format(perVote)} of budget per needed vote` : "") +
+      (got && budget ? `; actual cost per vote ${money.format(budget / got)}` : "") + ".";
+    render(el, html, summary);
+  });
+
+  // ----- mailer & printing estimator -----
+  wire("mail", () => {
+    const el = $("#mlResult");
+    const hh = pos("#mlHouseholds"), drops = Math.max(1, Math.round(pos("#mlDrops") || 1)), print = n("#mlPrint"), postage = n("#mlPostage");
+    const handling = n("#mlHandling") || 0, setup = n("#mlSetup") || 0, list = n("#mlList") || 0, budget = pos("#mlBudget");
+    if (!hh || print == null || postage == null) return render(el, hint("Enter households per drop, printing cost per piece and postage per piece."));
+    const pieces = hh * drops;
+    const perDrop = hh * (print + postage + handling) + setup;
+    const total = perDrop * drops + list;
+    const affordable = budget ? Math.floor(Math.max(0, budget - list) / perDrop) : null;
+    const html = hero("Total mail program", money0.format(total), `${int.format(pieces)} pieces over ${drops} drop${drops > 1 ? "s" : ""}`) +
+      `<div class="okx-stats gas-stats">
+        ${stat("per drop", money0.format(perDrop))}
+        ${stat("per piece, all-in", money.format(total / pieces))}
+        ${stat("per household", money.format(total / hh), `${drops} piece${drops > 1 ? "s" : ""} each`)}
+      </div>` +
+      rows([
+        ["Printing", money0.format(pieces * print)],
+        ["Postage", money0.format(pieces * postage)],
+        handling > 0 && ["Mail house / handling", money0.format(pieces * handling)],
+        setup > 0 && ["Design & setup", money0.format(setup * drops)],
+        list > 0 && ["Mailing list", money0.format(list)],
+        budget && ["Drops your budget covers", `${int.format(affordable)}${affordable < drops ? ` (${drops - affordable} short)` : ""}`],
+        budget && ["Left after this plan", budget - total >= 0 ? money0.format(budget - total) : `${money0.format(total - budget)} over budget`]
+      ]);
+    const summary = `Mail program: ${int.format(pieces)} pieces (${int.format(hh)} households × ${drops} drops) = ${money0.format(total)} total, ` +
+      `${money0.format(perDrop)} per drop, ${money.format(total / pieces)} per piece.`;
+    render(el, html, summary);
+  });
+})();

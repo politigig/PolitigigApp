@@ -475,3 +475,9 @@ details.districts summary { cursor: pointer; font-weight: 650; font-size: .88rem
 .trip-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .trip-actions .btn { min-height: 40px; padding: 0 8px; font-size: .9rem; }
 .tabbar a span { font-size: .64rem; }
+.tool-seg { margin-bottom: 12px; }
+.tool-seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.calc-result { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 14px; }
+.calc-hint { margin: 0; font-size: .88rem; color: var(--ink-3); }
+.calc-copy { margin-top: 4px; }
+.okx-stats span br + * { display: block; }

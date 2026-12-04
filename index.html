@@ -183,6 +183,14 @@
     <!-- TOOLS -->
     <section class="view" id="view-tools" data-title="Campaign Tools" aria-label="Campaign tools" hidden>
       <p class="view-lede">Quick calculators for running your campaign.</p>
+      <div class="seg seg-full tool-seg" id="toolSeg" role="tablist" aria-label="Calculator">
+        <button type="button" role="tab" data-tool="gas" aria-selected="true">Gas</button>
+        <button type="button" role="tab" data-tool="canvass" aria-selected="false">Canvass</button>
+        <button type="button" role="tab" data-tool="budget" aria-selected="false">Budget</button>
+        <button type="button" role="tab" data-tool="mail" aria-selected="false">Mail</button>
+      </div>
+
+      <div class="tool-panel" data-tool="gas">
 
       <div class="card tool-card" id="gasTool">
         <div class="tool-head">
@@ -232,6 +240,70 @@
       <h3 class="group-title">Trip log</h3>
       <div class="card" id="tripLog"></div>
       <p class="fineprint">Addresses are looked up with OpenStreetMap (Nominatim and OSRM routing) and sent only to those services. Your trip log is saved on this device.</p>
+      </div>
+
+      <!-- Canvassing planner -->
+      <div class="tool-panel" data-tool="canvass" hidden>
+        <div class="card tool-card calc" data-calc="canvass">
+          <div class="tool-head">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg></span>
+            <div><h2>Canvassing planner</h2><p>Plan the volunteer hours and shifts it takes to knock your doors.</p></div>
+          </div>
+          <div class="field"><label for="cvDoors">Doors to knock</label><input id="cvDoors" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 12000"></div>
+          <div class="field-grid">
+            <div class="field"><label for="cvRate">Doors per volunteer-hour</label><input id="cvRate" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 20"></div>
+            <div class="field"><label for="cvShift">Shift length (hours)</label><input id="cvShift" type="number" inputmode="decimal" min="0" step="0.5" placeholder="e.g. 3"></div>
+            <div class="field"><label for="cvVols">Volunteers per day</label><input id="cvVols" type="number" inputmode="numeric" min="0" step="1" placeholder="optional"></div>
+            <div class="field"><label for="cvDays">Days until deadline</label><input id="cvDays" type="number" inputmode="numeric" min="0" step="1" placeholder="optional"></div>
+          </div>
+          <div class="field"><label for="cvContact">Contact rate (% of doors that answer, optional)</label><input id="cvContact" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="Your campaign's rate"></div>
+          <div class="calc-result" id="cvResult" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Budget & cost per vote -->
+      <div class="tool-panel" data-tool="budget" hidden>
+        <div class="card tool-card calc" data-calc="budget">
+          <div class="tool-head">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></svg></span>
+            <div><h2>Budget &amp; cost per vote</h2><p>Find your win number and what each vote costs.</p></div>
+          </div>
+          <div class="field"><label for="bgBudget">Campaign budget ($)</label><input id="bgBudget" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 50000"></div>
+          <div class="field-grid">
+            <div class="field"><label for="bgTurnout">Expected votes cast</label><input id="bgTurnout" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 18000"></div>
+            <div class="field"><label for="bgCands">Candidates in the race</label><input id="bgCands" type="number" inputmode="numeric" min="2" step="1" value="2"></div>
+          </div>
+          <div class="field"><label for="bgShare">Target vote share (% , optional)</label><input id="bgShare" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="Leave blank for 50% + 1 vote"></div>
+          <div class="field"><label for="bgVotes">Votes actually received (after the election, optional)</label><input id="bgVotes" type="number" inputmode="numeric" min="0" step="1" placeholder="optional"></div>
+          <div class="calc-result" id="bgResult" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Mailer & printing estimator -->
+      <div class="tool-panel" data-tool="mail" hidden>
+        <div class="card tool-card calc" data-calc="mail">
+          <div class="tool-head">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+            <div><h2>Mailer &amp; printing estimator</h2><p>Estimate the cost of a direct-mail program.</p></div>
+          </div>
+          <div class="field-grid">
+            <div class="field"><label for="mlHouseholds">Households per drop</label><input id="mlHouseholds" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 8000"></div>
+            <div class="field"><label for="mlDrops">Number of drops</label><input id="mlDrops" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+            <div class="field"><label for="mlPrint">Printing per piece ($)</label><input id="mlPrint" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Your printer's quote"></div>
+            <div class="field"><label for="mlPostage">Postage per piece ($)</label><input id="mlPostage" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Your mail rate"></div>
+          </div>
+          <details class="more">
+            <summary>More costs</summary>
+            <div class="field-grid">
+              <div class="field"><label for="mlHandling">Mail house / handling per piece ($)</label><input id="mlHandling" type="number" inputmode="decimal" min="0" step="0.001" placeholder="optional"></div>
+              <div class="field"><label for="mlSetup">Design &amp; setup per drop ($)</label><input id="mlSetup" type="number" inputmode="decimal" min="0" step="1" placeholder="optional"></div>
+              <div class="field"><label for="mlList">Mailing list (one-time, $)</label><input id="mlList" type="number" inputmode="decimal" min="0" step="1" placeholder="optional"></div>
+              <div class="field"><label for="mlBudget">Mail budget ($)</label><input id="mlBudget" type="number" inputmode="decimal" min="0" step="1" placeholder="optional"></div>
+            </div>
+          </details>
+          <div class="calc-result" id="mlResult" aria-live="polite"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ACCOUNT -->

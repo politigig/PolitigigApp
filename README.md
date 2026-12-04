@@ -12,7 +12,12 @@ A mobile app for Politigig, built as an installable web app (PWA). It works the 
     - *Local*: Oklahoma City and Tulsa mayor races (2009–2026) and Tulsa City Council (2022, 2024), with every round, including primaries and runoffs.
     - *Map*: interactive county map with a timeline (and ▶ Play), Margin / Shift / Turnout views, county search and zoom, each county's full voting history, and Oklahoma City and Tulsa pins that open their local results.
     - *Past elections*: county maps colored by margin. Tap a county for its vote counts. Covers President 2008–2024, Governor 2010–2022 and U.S. Senate 2022. Below the map, every race result for that year from 2008 to 2024.
-- **Tools**: campaign calculators. The **Gas money calculator** takes a start address, a destination and up to 8 stops in between, with round-trip, trip and vehicle counts, MPG, gas price and an optional mileage reimbursement rate. It returns miles, drive time, gallons, gas cost and a route map. The **trip log** saves trips on the device, totals campaign gas costs and exports a CSV.
+- **Tools**: campaign calculators, switched with **Gas · Canvass · Budget · Mail**:
+  - **Gas money calculator**: start, destination and up to 8 stops; round trip, trips and vehicles; MPG, gas price and optional mileage reimbursement. Shows miles, drive time, gallons, gas cost and a route map. A **trip log** saves trips on the device, totals campaign gas costs and exports a CSV.
+  - **Canvassing planner**: volunteer hours and shifts needed for a number of doors, days needed with your volunteers, volunteers per day to meet a deadline, and expected conversations.
+  - **Budget & cost per vote**: win number (50% + 1, or a target share), budget per needed vote, and actual cost per vote and vote share after the election.
+  - **Mailer & printing estimator**: printing, postage, handling, setup and list costs across drops; cost per drop, per piece and per household; how many drops a budget covers.
+  - Every calculator updates as you type, remembers its inputs on the device, and has **Copy summary**.
 - **Account**: log in to the Politigig portal at https://app.politigig.com (customers only), install the app, and choose Light, Dark or Auto appearance.
 
 There's no build step. It's static HTML, CSS and JS, and all libraries are vendored in `vendor/`, so it works offline once loaded.
