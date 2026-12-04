@@ -21,7 +21,9 @@ A mobile app for Politigig, built as an installable web app (PWA). It works the 
   - Every calculator updates as you type, remembers its inputs on the device, and has **Copy summary**.
 - **Account**: log in to the Politigig portal at https://app.politigig.com (customers only), install the app, and choose Light, Dark or Auto appearance.
 
-**Works without Wi-Fi.** After the first visit with a connection, everything is saved on the device and the app works fully offline:
+**Offline mode.** Account → App has an **Offline mode** switch. When it's on, the app uses only data saved on the phone and doesn't use the internet. The one exception is the browser's own occasional check for a new app version, which the app can't turn off. A banner shows "Offline mode is on" with a **Turn off** button. **Saved for offline** shows how many files and MB are stored and when they were last updated, and **Update now** re-downloads everything (when online and Offline mode is off). The switch is remembered across launches.
+
+**Works without Wi-Fi even when Offline mode is off.** After the first visit with a connection, everything is saved on the device, and the app switches to saved data on its own when the connection drops:
 - All screens, maps, charts and election data open with no connection. When online, the app shows the saved copy instantly and refreshes it in the background.
 - It remembers where you were (tab, Results mode, year, Oklahoma race, map view, county and city) and reopens there.
 - Calculator inputs, the gas trip log, and every address and route the gas calculator has looked up are saved on the device, so repeat trips work offline. A brand-new route needs a connection; offline, the app asks for one-way miles instead.

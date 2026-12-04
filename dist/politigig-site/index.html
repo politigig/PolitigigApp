@@ -31,7 +31,8 @@
 
   <div class="offline-bar" id="offlineBar" role="status" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.5 5.1M5 12.5a10 10 0 0 1 3.5-2M19 12.5a10 10 0 0 0-2.5-1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>
-    You're offline. Showing results and tools saved on this device.
+    <span id="offlineText">You're offline. Showing results and tools saved on this device.</span>
+    <button type="button" class="offline-off" id="offlineOff" hidden>Turn off</button>
   </div>
 
   <main class="views">
@@ -357,6 +358,20 @@
 
       <h3 class="group-title">App</h3>
       <ul class="list">
+        <li class="row">
+          <label class="row-static switch-row" for="offlineToggle">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.5 5.1M5 12.5a10 10 0 0 1 3.5-2M19 12.5a10 10 0 0 0-2.5-1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg></span>
+            <span class="row-text">Offline mode<small>Use only data saved on this phone. No internet is used.</small></span>
+            <input type="checkbox" class="switch" id="offlineToggle" role="switch">
+          </label>
+        </li>
+        <li class="row">
+          <div class="row-static saved-row">
+            <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>
+            <span class="row-text">Saved for offline<small id="savedStatus">Checking…</small></span>
+            <button type="button" class="btn btn-plain saved-btn" id="savedUpdate">Update now</button>
+          </div>
+        </li>
         <li class="row" id="installRow" hidden>
           <button type="button" class="row-btn" id="installBtn">
             <span class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span>

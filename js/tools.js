@@ -22,8 +22,11 @@
   };
   // Address and route lookups are remembered on this device (localStorage), so trips that
   // were calculated before work again with no connection.
-  const OFFLINE_MSG = "You're offline, and this route hasn't been looked up on this device before. " +
+  const OFFLINE_MSG_NET = "You're offline, and this route hasn't been looked up on this device before. " +
     "Enter the one-way miles under More options, or try again when you're connected.";
+  const OFFLINE_MSG_MODE = "Offline mode is on, and this route hasn't been looked up on this device before. " +
+    "Enter the one-way miles under More options, or turn off Offline mode in Account.";
+  let OFFLINE_MSG = OFFLINE_MSG_NET;
   const lookupStore = (key, max) => ({
     load() { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { return {}; } },
     get(k) { return this.load()[k]; },
@@ -37,13 +40,14 @@
   const routeCache = lookupStore("pg-route-cache", 100);
   let lastGeocode = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+  const offlineModeOn = () => !!(window.pgOfflineMode && window.pgOfflineMode());
+  const isOffline = () => offlineModeOn() || (typeof navigator !== "undefined" && navigator.onLine === false);
 
   async function geocode(address) {
     const key = address.trim().toLowerCase().replace(/\s+/g, " ");
     const hit0 = geoCache.get(key);
     if (hit0) return hit0;
-    if (isOffline()) throw new Error(OFFLINE_MSG);
+    if (isOffline()) { OFFLINE_MSG = offlineModeOn() ? OFFLINE_MSG_MODE : OFFLINE_MSG_NET; throw new Error(OFFLINE_MSG); }
     const wait = 1100 - (Date.now() - lastGeocode);
     if (wait > 0) await sleep(wait);
     lastGeocode = Date.now();
@@ -70,7 +74,7 @@
     const key = points.map((p) => `${p.lon.toFixed(5)},${p.lat.toFixed(5)}`).join(";");
     const hit0 = routeCache.get(key);
     if (hit0) return hit0;
-    if (isOffline()) throw new Error(OFFLINE_MSG);
+    if (isOffline()) { OFFLINE_MSG = offlineModeOn() ? OFFLINE_MSG_MODE : OFFLINE_MSG_NET; throw new Error(OFFLINE_MSG); }
     let res;
     try { res = await fetch(Provider.routeUrl(points)); }
     catch (e) { throw new Error(OFFLINE_MSG); }

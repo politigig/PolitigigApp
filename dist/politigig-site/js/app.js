@@ -1031,11 +1031,63 @@
   }
   if (!/mode=/.test(location.hash) && ui.mode && ui.mode !== "pres") pendingMode = ui.mode;
 
-  // ---------- offline banner + keep saved data ----------
-  const offlineBar = $("#offlineBar");
-  const showOnline = () => { offlineBar.hidden = navigator.onLine; };
+  // ---------- Offline mode (switch in Account) + offline banner ----------
+  const OFFLINE_KEY = "pg-offline-mode", SAVED_AT_KEY = "pg-saved-at";
+  const offlineBar = $("#offlineBar"), offlineToggle = $("#offlineToggle"), savedStatus = $("#savedStatus"), savedUpdate = $("#savedUpdate");
+  window.pgOfflineMode = () => store.get(OFFLINE_KEY) === "1";
+  function tellWorker(msg) {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready.then((reg) => reg.active && reg.active.postMessage(msg)).catch(() => {});
+  }
+  function showOnline() {
+    const mode = window.pgOfflineMode(), net = navigator.onLine;
+    offlineBar.hidden = !mode && net;
+    $("#offlineText").textContent = mode ? "Offline mode is on. Using only data saved on this device." :
+      "You're offline. Showing results and tools saved on this device.";
+    $("#offlineOff").hidden = !mode;
+    offlineToggle.checked = mode;
+    savedUpdate.disabled = mode || !net;
+    savedUpdate.title = mode ? "Turn off Offline mode to update" : !net ? "Connect to the internet to update" : "";
+  }
+  function setOfflineMode(on) {
+    store.set(OFFLINE_KEY, on ? "1" : "0");
+    tellWorker({ type: "offline-mode", on });
+    showOnline();
+    window.dispatchEvent(new CustomEvent("pg-offline-mode", { detail: on }));
+  }
+  offlineToggle.addEventListener("change", () => setOfflineMode(offlineToggle.checked));
+  $("#offlineOff").addEventListener("click", () => setOfflineMode(false));
   window.addEventListener("online", showOnline); window.addEventListener("offline", showOnline);
-  showOnline();
+
+  // "Saved for offline": how much is stored, when it was last refreshed, and a button to refresh everything now
+  async function showSaved(note) {
+    let parts = [];
+    try {
+      const keys = await caches.keys(), name = keys.find((k) => k.startsWith("politigig-v"));
+      if (name) parts.push(`${(await (await caches.open(name)).keys()).length} files`);
+      else parts.push("Not saved yet. Open the app once with internet");
+    } catch (e) { parts.push("Not available in this browser"); }
+    try { const est = await navigator.storage.estimate(); if (est.usage) parts.push(`${(est.usage / 1048576).toFixed(1)} MB`); } catch (e) { /* unsupported */ }
+    const at = store.get(SAVED_AT_KEY);
+    if (at) parts.push(`updated ${new Date(+at).toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${new Date(+at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`);
+    savedStatus.textContent = note || parts.join(" · ");
+  }
+  savedUpdate.addEventListener("click", () => {
+    savedUpdate.disabled = true; savedStatus.textContent = "Updating saved data…";
+    tellWorker({ type: "refresh" });
+  });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "refreshed") {
+        store.set(SAVED_AT_KEY, String(Date.now()));
+        showSaved().then(() => { if (e.data.ok < e.data.total) savedStatus.textContent += ` (${e.data.total - e.data.ok} files couldn't update)`; });
+        showOnline();
+      }
+    });
+    navigator.serviceWorker.ready.then(() => { if (!store.get(SAVED_AT_KEY)) store.set(SAVED_AT_KEY, String(Date.now())); showSaved(); }).catch(() => {});
+  }
+  showOnline(); showSaved();
+  if (window.pgOfflineMode()) tellWorker({ type: "offline-mode", on: true }); // keep the worker in sync
   // ask the browser not to clear the app's saved files and data when the device is low on space
   if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
 
@@ -1063,7 +1115,8 @@
       $("#homeLatest").innerHTML = '<div class="skeleton">Election data isn\'t saved on this device yet. Open the app once with an internet connection and it will work offline after that.</div>';
     });
 
-  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  // Register the offline worker. In Offline mode, skip it: registering makes the browser check online for a newer version.
+  if ("serviceWorker" in navigator && location.protocol !== "file:" && !window.pgOfflineMode()) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 })();
