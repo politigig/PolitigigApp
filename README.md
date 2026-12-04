@@ -12,6 +12,7 @@ A mobile app for Politigig, built as an installable web app (PWA). It works the 
     - *Local*: Oklahoma City and Tulsa mayor races (2009–2026) and Tulsa City Council (2022, 2024), with every round, including primaries and runoffs.
     - *Map*: interactive county map with a timeline (and ▶ Play), Margin / Shift / Turnout views, county search and zoom, each county's full voting history, and Oklahoma City and Tulsa pins that open their local results.
     - *Past elections*: county maps colored by margin. Tap a county for its vote counts. Covers President 2008–2024, Governor 2010–2022 and U.S. Senate 2022. Below the map, every race result for that year from 2008 to 2024.
+- **Tools**: campaign calculators. The **Gas money calculator** takes a start address, a destination and up to 8 stops in between, with round-trip, trip and vehicle counts, MPG, gas price and an optional mileage reimbursement rate. It returns miles, drive time, gallons, gas cost and a route map. The **trip log** saves trips on the device, totals campaign gas costs and exports a CSV.
 - **Account**: log in to the Politigig portal at https://app.politigig.com (customers only), install the app, and choose Light, Dark or Auto appearance.
 
 There's no build step. It's static HTML, CSS and JS, and all libraries are vendored in `vendor/`, so it works offline once loaded.
@@ -62,6 +63,15 @@ Afterwards, review the changes with `git diff --stat data/` and bump the service
 - Oklahoma history: 2012 and 2016 Corporation Commission and state questions; 2014 Auditor, Insurance and Corporation Commission; 2024 state questions and House District 3; county tables for most U.S. Senate races and the 2026 races
 - Local: cities other than Oklahoma City and Tulsa, county offices and school boards
 
+## Map and route services (Tools)
+
+The gas calculator uses free OpenStreetMap services, called directly from each person's browser:
+- [Nominatim](https://nominatim.org) for address lookup (limited to 1 request per second; search-as-you-type isn't allowed)
+- [OSRM](https://project-osrm.org) demo server for driving routes
+- OpenStreetMap tiles for the route map
+
+These are fine for light use but aren't meant for heavy commercial traffic. Before the app gets a lot of users, switch to a paid provider such as Google Maps Platform, Mapbox or OpenRouteService. All three service addresses are in the `Provider` block at the top of `js/tools.js`, so that's the only place to change. If a lookup fails, people can type one-way miles by hand under **More options**.
+
 ## Structure
 
 | Path | Purpose |
@@ -69,6 +79,7 @@ Afterwards, review the changes with `git diff --stat data/` and bump the service
 | `index.html` | App shell, tabs and screens |
 | `styles.css` | Theme tokens (brand colors, light/dark) and layout |
 | `js/app.js` | Tab routing, services list (edit service text here), maps, charts, bottom sheet, settings |
+| `js/tools.js` | Tools tab: gas money calculator, route lookup provider, trip log |
 | `js/elections-meta.js` | Candidates, certified electoral-vote totals, electors per state |
 | `data/results.json` | Presidential vote totals: `{year: {states: {fips: [dem, rep, total]}, counties: {...}}}` |
 | `data/governors.json` | Most recent governor race per state: `{ST: {year, status, candidates:[{name, party, votes, winner}], total, source}}` |
@@ -86,4 +97,5 @@ Afterwards, review the changes with `git diff --stat data/` and bump the service
 - Presidential state totals 2008–2020: MIT Election Data and Science Lab (certified results).
 - Presidential county results 2008–2024 and 2024 state totals: [tonmcg/US_County_Level_Election_Results_08-24](https://github.com/tonmcg/US_County_Level_Election_Results_08-24) (MIT License). The project says this data is not authoritative. Alaska is shown at the state level.
 - Governor results and all Oklahoma race results: compiled from Wikipedia, which cites state election offices and the Oklahoma State Election Board. 2026 results are **unofficial** until certified.
+- Route map: [Leaflet](https://leafletjs.com) (BSD-2-Clause, vendored in `vendor/leaflet/`) with © OpenStreetMap contributors map data.
 - Map geometry: [us-atlas](https://github.com/topojson/us-atlas) (ISC).

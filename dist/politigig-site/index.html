@@ -13,6 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -179,6 +180,60 @@
       </div>
     </section>
 
+    <!-- TOOLS -->
+    <section class="view" id="view-tools" data-title="Campaign Tools" aria-label="Campaign tools" hidden>
+      <p class="view-lede">Quick calculators for running your campaign.</p>
+
+      <div class="card tool-card" id="gasTool">
+        <div class="tool-head">
+          <span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h11M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M6 7h5"/></svg></span>
+          <div><h2>Gas money calculator</h2><p>Enter a route to estimate miles, fuel and gas cost.</p></div>
+        </div>
+
+        <form id="gasForm" novalidate>
+          <div class="field">
+            <label for="gasFrom">Starting address</label>
+            <input id="gasFrom" name="from" type="text" autocomplete="street-address" placeholder="e.g. 2300 N Lincoln Blvd, Oklahoma City, OK" required>
+          </div>
+          <div id="gasStops"></div>
+          <button type="button" class="link-btn" id="gasAddStop">+ Add a stop</button>
+          <div class="field">
+            <label for="gasTo">Destination</label>
+            <input id="gasTo" name="to" type="text" placeholder="e.g. 175 E 2nd St, Tulsa, OK" required>
+          </div>
+          <label class="check"><input type="checkbox" id="gasRound" checked> Round trip (come back to the start)</label>
+
+          <div class="field-grid">
+            <div class="field"><label for="gasMpg">Vehicle MPG</label><input id="gasMpg" type="number" inputmode="decimal" min="1" step="0.1" placeholder="e.g. 25" required></div>
+            <div class="field"><label for="gasPrice">Gas price ($/gal)</label><input id="gasPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 2.89" required></div>
+            <div class="field"><label for="gasTrips">Number of trips</label><input id="gasTrips" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+            <div class="field"><label for="gasCars">Vehicles making the trip</label><input id="gasCars" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+          </div>
+          <details class="more">
+            <summary>More options</summary>
+            <div class="field"><label for="gasRate">Mileage reimbursement rate ($/mile, optional)</label>
+              <input id="gasRate" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Your campaign's rate"></div>
+            <div class="field"><label for="gasManual">Know the miles already? Enter one-way miles to skip the address lookup</label>
+              <input id="gasManual" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Leave blank to look up the route"></div>
+          </details>
+          <p class="form-error" id="gasError" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block" id="gasCalc">Calculate gas cost</button>
+        </form>
+
+        <div id="gasResult" hidden>
+          <div id="gasSummary" aria-live="polite"></div>
+          <div class="gas-map" id="gasMap" role="img" aria-label="Map of the driving route" hidden></div>
+          <ol class="gas-places" id="gasPlaces" hidden></ol>
+          <button type="button" class="btn btn-primary btn-block" id="gasSave">Add to trip log</button>
+          <p class="fineprint">Estimates only. Actual fuel use varies with traffic, speed and vehicle.</p>
+        </div>
+      </div>
+
+      <h3 class="group-title">Trip log</h3>
+      <div class="card" id="tripLog"></div>
+      <p class="fineprint">Addresses are looked up with OpenStreetMap (Nominatim and OSRM routing) and sent only to those services. Your trip log is saved on this device.</p>
+    </section>
+
     <!-- ACCOUNT -->
     <section class="view" id="view-account" data-title="Account" aria-label="Account" hidden>
       <div class="card portal-card">
@@ -228,6 +283,7 @@
     <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
     <a href="#/services" data-tab="services"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Services</span></a>
     <a href="#/results" data-tab="results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Results</span></a>
+    <a href="#/tools" data-tab="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18.5h.01M12 18.5h4"/></svg><span>Tools</span></a>
     <a href="#/account" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Account</span></a>
   </nav>
 
@@ -258,6 +314,8 @@
 <script src="vendor/topojson-client.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
 <script src="js/elections-meta.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/app.js"></script>
+<script src="js/tools.js"></script>
 </body>
 </html>

@@ -52,7 +52,7 @@
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(theme); onThemeChange(); });
 
   // ---------- router ----------
-  const VIEWS = ["home", "services", "results", "account"];
+  const VIEWS = ["home", "services", "results", "tools", "account"];
   const scrollMem = {};
   let current = null;
   // On desktop the app frame scrolls; on phones the window does.

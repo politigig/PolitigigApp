@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; }
 .tabbar {
   position: fixed; z-index: 50; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px;
   height: calc(var(--tabbar-h) + var(--safe-b)); padding-bottom: var(--safe-b);
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--chrome); backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px);
   border-top: 1px solid var(--line);
 }
@@ -430,3 +430,48 @@ details.districts summary { cursor: pointer; font-weight: 650; font-size: .88rem
 .okx-table .table-scroll { max-height: 420px; overflow: auto; margin-top: 8px; }
 .okx-table tr.sel td { background: var(--surface-2); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { #okMap path.okc { transition: none; } }
+
+/* ---------- Tools: gas money calculator ---------- */
+.tool-card { padding: 16px; }
+.tool-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.tool-head h2 { font-size: 1.15rem; margin: 0; }
+.tool-head p { margin: 2px 0 0; font-size: .85rem; color: var(--ink-2); }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; min-width: 0; }
+.field label { font-size: .8rem; font-weight: 650; color: var(--ink-2); }
+.field input { height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  padding: 0 12px; font: inherit; font-size: 16px; width: 100%; -webkit-user-select: text; user-select: text; }
+.field input:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color: transparent; }
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.stop-row { display: flex; gap: 8px; align-items: center; }
+.stop-row input { flex: 1; }
+.link-btn { background: none; border: 0; color: var(--primary); font-weight: 700; font-size: .88rem; padding: 0 0 12px; cursor: pointer; }
+.check { display: flex; gap: 10px; align-items: center; font-size: .9rem; margin: 2px 0 14px; color: var(--ink); }
+.check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.more { margin-bottom: 12px; }
+.more summary { cursor: pointer; font-weight: 650; font-size: .88rem; color: var(--primary); padding: 4px 0 10px; }
+.form-error { background: color-mix(in srgb, var(--rep) 12%, var(--surface)); color: var(--ink); border-left: 4px solid var(--rep);
+  border-radius: 10px; padding: 10px 12px; font-size: .88rem; margin: 0 0 12px; }
+#gasCalc:disabled { opacity: .7; }
+#gasResult { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+.gas-total { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--brand); color: #fff;
+  border-radius: 16px; padding: 18px 12px; }
+.gas-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.gas-amount { font-size: 2.4rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.gas-sub { font-size: .88rem; color: rgba(255,255,255,.8); }
+.gas-stats { margin: 12px 0; }
+.gas-breakdown { list-style: none; margin: 0 0 12px; padding: 0; }
+.gas-breakdown li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.gas-breakdown li span { color: var(--ink-2); }
+.gas-breakdown li b { font-variant-numeric: tabular-nums; }
+.gas-map { height: 240px; border-radius: 14px; overflow: hidden; margin: 4px 0 8px; z-index: 0; }
+.gas-places { margin: 0 0 12px; padding-left: 20px; font-size: .78rem; color: var(--ink-3); }
+.gas-places li { margin: 2px 0; }
+.trip-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.trip-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.trip-list b { display: block; font-size: .88rem; overflow-wrap: anywhere; }
+.trip-list span { font-size: .76rem; color: var(--ink-3); }
+.trip-list .trip-cost { font-weight: 800; font-size: .95rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.trip-reimb { font-size: .85rem; color: var(--ink-2); margin: 0 0 6px; }
+.trip-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.trip-actions .btn { min-height: 40px; padding: 0 8px; font-size: .9rem; }
+.tabbar a span { font-size: .64rem; }
