@@ -481,3 +481,15 @@ details.districts summary { cursor: pointer; font-weight: 650; font-size: .88rem
 .calc-hint { margin: 0; font-size: .88rem; color: var(--ink-3); }
 .calc-copy { margin-top: 4px; }
 .okx-stats span br + * { display: block; }
+.tool-seg button { padding: 0 4px; font-size: .82rem; }
+.tx-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.tx-rates div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.tx-rates b { display: block; font-size: 1.2rem; font-weight: 800; color: var(--ink); }
+.tx-rates span { font-size: .74rem; color: var(--ink-3); }
+.tx-choice { border: 0; padding: 0; margin: 4px 0 8px; }
+.tx-choice legend { font-size: .8rem; font-weight: 650; color: var(--ink-2); margin-bottom: 6px; padding: 0; }
+.tx-choice .check { margin: 0 0 8px; }
+.tx-choice .calc-hint { font-size: .78rem; margin: 0 0 4px; }
+.tx-tip { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-left: 4px solid var(--accent); border-radius: 10px;
+  padding: 10px 12px; font-size: .86rem; margin: 0 0 10px; }
+.tx-quote { margin-top: 8px; }

@@ -288,12 +288,13 @@
     const card = document.querySelector(`[data-calc="${name}"]`);
     const inputs = [...card.querySelectorAll("input")];
     const saved = store.get(`pg-calc-${name}`, {});
-    inputs.forEach((i) => { if (saved[i.id] != null) i.value = saved[i.id]; });
+    const isBox = (i) => i.type === "checkbox" || i.type === "radio";
+    inputs.forEach((i) => { if (saved[i.id] != null) { if (isBox(i)) i.checked = !!saved[i.id]; else i.value = saved[i.id]; } });
     const run = () => {
-      store.set(`pg-calc-${name}`, Object.fromEntries(inputs.map((i) => [i.id, i.value])));
+      store.set(`pg-calc-${name}`, Object.fromEntries(inputs.map((i) => [i.id, isBox(i) ? i.checked : i.value])));
       compute();
     };
-    inputs.forEach((i) => i.addEventListener("input", run));
+    inputs.forEach((i) => { i.addEventListener("input", run); i.addEventListener("change", run); });
     run();
   }
   function render(el, html, summary) {
@@ -355,6 +356,53 @@
       (perVote != null ? `; ${money.format(perVote)} of budget per needed vote` : "") +
       (got && budget ? `; actual cost per vote ${money.format(budget / got)}` : "") + ".";
     render(el, html, summary);
+  });
+
+  // ----- P2P texting (Politigig's published rates) -----
+  // Source: https://politigig.com/p2p-texting/ (same rules as the estimator on that page). Update here if the rates change.
+  const TEXT_RATES = { standard: 0.090, bulk: 0.080, bulkMin: 22500, perContact: 0.010, registration: 105, tenDlc: 10, campaignVerify: 95, localNumber: 0.25,
+    quoteEmail: "hello@politigig.com" };
+  wire("text", () => {
+    const el = $("#txResult"), err = $("#txError");
+    const raw = $("#txMessages").value.trim(), msgs = Number(raw);
+    const managed = $("#txManaged").checked, buy = $("#txBuy").checked, reg = $("#txReg").checked;
+    const craw = $("#txContacts").value.trim(), contacts = Number(craw);
+    $("#txContactsField").hidden = !buy;
+    const validMsgs = raw !== "" && Number.isSafeInteger(msgs) && msgs >= 1;
+    const validContacts = !buy || (craw !== "" && Number.isSafeInteger(contacts) && contacts >= 1);
+    if (!validMsgs || !validContacts) {
+      err.textContent = !validMsgs ? "Enter a valid number of messages (at least 1)." : "Enter a valid number of phone contacts (at least 1).";
+      err.hidden = false; return render(el, "");
+    }
+    err.hidden = true;
+    const bulk = managed || msgs >= TEXT_RATES.bulkMin;
+    const rate = bulk ? TEXT_RATES.bulk : TEXT_RATES.standard;
+    const textCost = msgs * rate, contactCost = buy ? contacts * TEXT_RATES.perContact : 0, regCost = reg ? TEXT_RATES.registration : 0;
+    const total = textCost + contactCost + regCost + TEXT_RATES.localNumber;
+    const toBulk = !bulk ? TEXT_RATES.bulkMin - msgs : 0;
+    const bulkTotal = !bulk ? TEXT_RATES.bulkMin * TEXT_RATES.bulk + contactCost + regCost + TEXT_RATES.localNumber : null;
+    const html = hero("Estimated total", money.format(total), `${int.format(msgs)} messages at $${rate.toFixed(3)} each`) +
+      rows([
+        ["Applied rate", `$${rate.toFixed(3)} per message${bulk ? (managed ? " (full management)" : " (bulk 22,500+)") : " (standard)"}`],
+        ["Text messaging", money.format(textCost)],
+        ["Phone contact list", buy ? `${money.format(contactCost)} (${int.format(contacts)} × $${TEXT_RATES.perContact.toFixed(3)})` : "Using my own list"],
+        ["Registration fees", reg ? `${money.format(regCost)} (10DLC $${TEXT_RATES.tenDlc} + Campaign Verify $${TEXT_RATES.campaignVerify})` : "$0.00 (already registered)"],
+        ["Local sending number", money.format(TEXT_RATES.localNumber)],
+        ["Cost per message, all-in", money.format(total / msgs)]
+      ]) +
+      (toBulk > 0 ? `<p class="tx-tip">Bulk pricing ($0.080) starts at 22,500 messages, ${int.format(toBulk)} more than this order. At 22,500 messages the estimate would be ${money.format(bulkTotal)}.</p>` : "") +
+      `<p class="calc-hint">Estimates exclude unquoted fees, applicable taxes and payment processing charges. Contact list pricing depends on area and targeting. Registration approval isn't guaranteed and can take 2 days to 2 weeks. Final pricing is confirmed by Politigig.</p>`;
+    const body = ["Hello Politigig,", "", "I would like a campaign texting quote.", "", "Text messages: " + int.format(msgs), "Applied rate: $" + rate.toFixed(3),
+      "Full campaign management: " + (managed ? "Yes" : "No"), "Texting cost: " + money.format(textCost),
+      "Phone Contact List: " + (buy ? int.format(contacts) + " contacts" : "Using my own list"), "Phone Contact List cost: " + money.format(contactCost),
+      "Registration fees: " + money.format(regCost), "Local sending number: $0.25", "", "Estimated total: " + money.format(total), "", "Please contact me about next steps."].join("\n");
+    const summary = `P2P texting estimate: ${int.format(msgs)} messages at $${rate.toFixed(3)} = ${money.format(textCost)}; contact list ${money.format(contactCost)}; registration ${money.format(regCost)}; local number $0.25; total ${money.format(total)}.`;
+    render(el, html, summary);
+    const q = document.createElement("a");
+    q.className = "btn btn-primary btn-block tx-quote";
+    q.href = `mailto:${TEXT_RATES.quoteEmail}?subject=${encodeURIComponent("Politigig Campaign Texting Quote")}&body=${encodeURIComponent(body)}`;
+    q.textContent = "Request your campaign quote →";
+    el.appendChild(q);
   });
 
   // ----- mailer & printing estimator -----
