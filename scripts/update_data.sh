@@ -1,12 +1,26 @@
 #!/usr/bin/env bash
 # Refresh governor and Oklahoma election data from Wikipedia, then rebuild the app's data files.
 #   scripts/update_data.sh          reuse pages already downloaded to .cache/
-#   FRESH=1 scripts/update_data.sh  re-download every page (use after new results are posted)
+#   FRESH=1 scripts/update_data.sh  re-download every page
+#   REFRESH_YEARS=2026 scripts/update_data.sh  re-download only 2026 pages (fast; results still changing)
 # Wikipedia rate-limits requests; the fetcher waits and retries, so a fresh run can take an hour.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts; W=.cache; C=$W/wiki
 [ "${FRESH:-0}" = "1" ] && rm -rf "$C"
+# REFRESH_YEARS="2026 2027": re-download only pages for those election years (results still changing)
+if [ -n "${REFRESH_YEARS:-}" ] && [ -d "$C" ]; then
+  python3 - "$C" $REFRESH_YEARS <<'PY'
+import json, glob, os, sys
+cache, years = sys.argv[1], tuple(y + " " for y in sys.argv[2:])
+n = 0
+for f in glob.glob(os.path.join(cache, "*.json")):
+    try: t = json.load(open(f)).get("title", "")
+    except Exception: continue
+    if t.startswith(years): os.remove(f); n += 1
+print(f"Cleared {n} cached pages for {' '.join(sys.argv[2:])}")
+PY
+fi
 mkdir -p "$C"
 python3 $D/fetch_ok2026.py $D $C
 python3 $D/fetch_gov.py $D $C

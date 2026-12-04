@@ -1,0 +1,94 @@
+# Weekly: refresh election data from Wikipedia, check it, and open a pull request to review.
+# Also checks that the app's texting rates still match politigig.com/p2p-texting.
+name: Update election data
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"   # Mondays 09:17 UTC (early morning in Oklahoma)
+  workflow_dispatch:
+    inputs:
+      refresh_years:
+        description: "Election years to re-download (blank = this year and last year)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  texting-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare app texting rates with politigig.com
+        run: python3 scripts/check_rates.py
+
+  election-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Downloaded Wikipedia pages are cached between runs, so only changing years are re-fetched.
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: wiki-pages-${{ github.run_id }}
+          restore-keys: wiki-pages-
+
+      - name: Rebuild data
+        env:
+          REFRESH_INPUT: ${{ inputs.refresh_years }}
+        run: |
+          YEAR=$(date -u +%Y)
+          export REFRESH_YEARS="${REFRESH_INPUT:-$YEAR $((YEAR - 1))}"
+          echo "Refreshing: $REFRESH_YEARS"
+          scripts/update_data.sh
+
+      - name: Check data (stops if anything shrank)
+        run: python3 scripts/check_data.py
+
+      - name: Rebuild the upload folder if data changed
+        id: build
+        run: |
+          if git diff --quiet -- data/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No data changes this week."
+          else
+            # bump the offline cache version so installed apps refresh cleanly
+            n=$(grep -o 'politigig-v[0-9]*' sw.js | head -1 | grep -o '[0-9]*$')
+            sed -i "s/politigig-v$n/politigig-v$((n + 1))/" sw.js
+            scripts/build_dist.sh
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- data/ > /tmp/datastat.txt
+          fi
+
+      - name: Open a pull request for review
+        if: steps.build.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: automated/data-update
+          delete-branch: true
+          add-paths: |
+            data/
+            dist/
+            sw.js
+          commit-message: "Weekly election data update"
+          title: "Weekly election data update"
+          body: |
+            Automated weekly refresh of election results from Wikipedia.
+
+            The data check passed: no counts went down (races with results, legislative seats, county maps, local races).
+            Review the changes, then **Merge** to publish. Merging uploads the new version to the web host automatically
+            if the FTP secrets are set.

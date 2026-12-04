@@ -78,6 +78,28 @@ The gas calculator uses free OpenStreetMap services, called directly from each p
 
 These are fine for light use but aren't meant for heavy commercial traffic. Before the app gets a lot of users, switch to a paid provider such as Google Maps Platform, Mapbox or OpenRouteService. All three service addresses are in the `Provider` block at the top of `js/tools.js`, so that's the only place to change. If a lookup fails, people can type one-way miles by hand under **More options**.
 
+## Automatic updates and deploys (GitHub Actions)
+
+Two workflows in `.github/workflows/` keep the app current without anyone running scripts:
+
+- **Update election data** (`update-data.yml`) runs every Monday, and can also be started by hand from the **Actions** tab. It:
+  - re-downloads this year's and last year's election pages
+  - rebuilds the data and runs `scripts/check_data.py`, which stops the update if any count went down (a sign a source page changed format)
+  - opens a pull request called **"Weekly election data update"** for you to review and merge
+  - also runs `scripts/check_rates.py`; if the texting rates in the app no longer match politigig.com/p2p-texting, that check fails and GitHub emails you
+- **Deploy to Spaceship** (`deploy.yml`) uploads `dist/politigig-site/` to your Spaceship hosting over encrypted FTP (FTP over TLS, port 21) whenever it changes on `main`. That includes merging the weekly pull request. You can also run it by hand from the Actions tab.
+
+**One-time setup**
+1. **In Spaceship:** open cPanel → Files → **FTP Accounts** and create an FTP account limited to the folder the app lives in, for example the subdomain's folder. Note the FTP server name shown there.
+2. **In GitHub:** open the repo → Settings → Secrets and variables → Actions → **New repository secret**, and add:
+   - `FTP_SERVER`: the FTP server hostname from cPanel
+   - `FTP_USERNAME`: the FTP account username
+   - `FTP_PASSWORD`: the FTP account password
+   - Optional, under the **Variables** tab: `FTP_SERVER_DIR`, the folder to upload into, relative to the FTP account's home. Defaults to `./`.
+3. **In GitHub:** Settings → Actions → General → turn on **Allow GitHub Actions to create and approve pull requests**, so the weekly update can open its pull request.
+
+Until the secrets exist, the deploy workflow skips the upload and shows a warning instead of failing.
+
 ## Structure
 
 | Path | Purpose |
