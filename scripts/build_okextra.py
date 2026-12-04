@@ -11,7 +11,7 @@ out = []
 for f in glob.glob(os.path.join(CACHE, "*.json")):
     d = json.load(open(f)); t = d["title"]
     m = re.match(r"(\d{4}) (Oklahoma gubernatorial election|United States Senate (special )?election in Oklahoma)$", t)
-    if not m or d.get("missing") or int(m.group(1)) >= 2026: continue
+    if not m or d.get("missing") or int(m.group(1)) > 2026: continue
     r = county_table.county_results(d["wikitext"])
     if not r: print("no county table:", t); continue
     ci = {c["party"]: k for k, c in enumerate(r["candidates"]) if c["party"] in ("D", "R")}

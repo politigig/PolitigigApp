@@ -596,12 +596,13 @@
       <details class="districts"><summary>All ${ds.length} districts</summary><ul class="district-list">${ds.map(line).join("")}</ul></details>
       ${ch.source ? `<a class="race-src" href="${ch.source}" rel="noopener">Source</a>` : ""}</div>`;
   }
-  let okTab = "now", okRace = null, okCounty = null;
+  let okTab = "now", okRace = null, okCounty = null, okView = "margin", okOffice = null, okPlayTimer = null, okZoomT = null;
   function renderOK() {
     const el = $("#okPanel");
+    stopOKPlay();
     el.innerHTML = `<div class="seg seg-full" id="okTabSeg" role="radiogroup" aria-label="Oklahoma view">
         <button type="button" role="radio" data-t="now" aria-checked="${okTab === "now"}">Nov 3, 2026</button>
-        <button type="button" role="radio" data-t="past" aria-checked="${okTab === "past"}">Past elections</button>
+        <button type="button" role="radio" data-t="past" aria-checked="${okTab === "past"}">Map</button>
         <button type="button" role="radio" data-t="local" aria-checked="${okTab === "local"}">Local</button>
       </div><div id="okBody"></div>`;
     if (okTab === "past") renderOKPast(); else if (okTab === "local") renderOKLocal(); else renderOKNow();
@@ -609,51 +610,335 @@
   $("#okPanel").addEventListener("click", (e) => {
     const t = e.target.closest("#okTabSeg button");
     if (t) { okTab = t.dataset.t; renderOK(); return; }
+    const off = e.target.closest("#okOfficeSeg button");
+    if (off) { stopOKPlay(); okOffice = off.dataset.office; const rs = okRacesOf(okOffice); okRace = rs[rs.length - 1].id; renderOKPast(); return; }
+    const yr = e.target.closest("#okYears button");
+    if (yr) { stopOKPlay(); setOKRace(yr.dataset.race); return; }
+    const vw = e.target.closest("#okViewSeg button");
+    if (vw && !vw.disabled) { okView = vw.dataset.view; updateOKMap(); return; }
+    if (e.target.closest("#okPlay")) { okPlayTimer ? stopOKPlay() : startOKPlay(); return; }
     const r = e.target.closest("[data-race]");
-    if (r) { okRace = r.dataset.race; okCounty = null; renderOKPast(); return; }
+    if (r) { stopOKPlay(); const rr = okRaceById(r.dataset.race); okOffice = rr.office; okRace = rr.id; renderOKPast(); scrollToOKMap(); return; }
     const c = e.target.closest("[data-county]");
-    if (c) { okCounty = c.dataset.county; drawOKMap(); renderOKCountyInfo(); $("#okMapCard").scrollIntoView({ block: "start", behavior: "smooth" }); }
+    if (c) { selectOKCounty(c.dataset.county, true); return; }
+    const city = e.target.closest("[data-city-go]");
+    if (city) { okCity = city.dataset.cityGo; okTab = "local"; renderOK(); scroller().scrollTop = 0; return; }
+    if (e.target.closest("#okZoomIn")) okZoomBy(1.6);
+    if (e.target.closest("#okZoomOut")) okZoomBy(1 / 1.6);
+    if (e.target.closest("#okZoomReset")) okZoomReset();
   });
 
-  // ---------- Oklahoma past elections: county map ----------
+  // ---------- Oklahoma interactive map ----------
+  const OK_OFFICES = ["President", "Governor", "U.S. Senate"];
+  const OK_CITIES = [
+    { city: "Oklahoma City", lon: -97.5164, lat: 35.4676, county: "40109" },
+    { city: "Tulsa", lon: -95.9928, lat: 36.154, county: "40143" }
+  ];
+  const albers = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]); // same projection as the us-atlas albers files
+  const okRaceById = (id) => state.okHist.races.find((r) => r.id === id);
+  const okRacesOf = (office) => state.okHist.races.filter((r) => r.office === office).sort((a, b) => a.year - b.year);
+  function okPrevRace(race) {
+    const rs = okRacesOf(race.office), i = rs.findIndex((r) => r.id === race.id);
+    return i > 0 ? rs[i - 1] : null;
+  }
+  const okName = (fips) => ((okFeatures().find((d) => d.id === fips) || {}).properties || {}).name || fips;
+  function scrollToOKMap() { const m = document.getElementById("okMapCard"); if (m) m.scrollIntoView({ block: "start", behavior: "smooth" }); }
+
   function renderOKPast() {
     const H = state.okHist, el = $("#okBody");
     if (!H) { el.innerHTML = '<p class="race-pending">Past Oklahoma results could not be loaded.</p>'; return; }
-    const race = H.races.find((r) => r.id === okRace) || H.races[0];
-    okRace = race.id;
-    const st = race.state;
-    const won = (p) => Object.values(race.counties).filter((v) => (p === "D" ? v[0] > v[1] : v[1] > v[0])).length;
-    const demWon = st[0] > st[1];
+    let race = okRaceById(okRace) || H.races[0];
+    okRace = race.id; okOffice = race.office;
+    const offices = OK_OFFICES.filter((o) => okRacesOf(o).length);
+    const names = okFeatures().map((d) => d.properties.name).sort();
     el.innerHTML = `
-      <div class="chips ok-chips">${H.races.map((r) => `<button type="button" class="chip race-chip" data-race="${r.id}" aria-pressed="${r.id === race.id}">
-        <div class="abbr">${r.year}</div><div class="nm">${esc(r.office)}</div></button>`).join("")}</div>
-      <div class="summary">
-        ${[["Democrat", race.dem, st[0], "var(--dem)", demWon, won("D")], ["Republican", race.rep, st[1], "var(--rep)", !demWon, won("R")]].map(([p, n, v, c, w, cw]) => `
-        <div class="cand" style="--c:${c}">
-          <div class="party"><span>${p}</span>${w ? '<span class="badge">✓ Won</span>' : ""}</div>
-          <div class="name">${esc(n)}</div>
-          <div class="ev">${pct(v / st[2])}</div><div class="ev-label">${fmt(v)} votes</div>
-          <div class="pv">${cw} of 77 counties</div>
-        </div>`).join("")}
+      <div class="card okx-controls">
+        <div class="seg seg-sm" id="okOfficeSeg" role="radiogroup" aria-label="Office">${offices.map((o) =>
+          `<button type="button" role="radio" data-office="${esc(o)}" aria-checked="${o === okOffice}">${esc(o)}</button>`).join("")}</div>
+        <div class="okx-timeline">
+          <button type="button" class="okx-play" id="okPlay" aria-label="Play through the years">▶</button>
+          <div class="okx-years" id="okYears" role="radiogroup" aria-label="Year"></div>
+        </div>
+        <div class="seg seg-sm" id="okViewSeg" role="radiogroup" aria-label="Map view">
+          <button type="button" role="radio" data-view="margin">Margin</button>
+          <button type="button" role="radio" data-view="shift">Shift</button>
+          <button type="button" role="radio" data-view="turnout">Turnout</button>
+        </div>
       </div>
-      <div class="card map-card" id="okMapCard">
-        <h3 class="card-title" style="padding:0 6px">${race.year} ${esc(race.office)} by county</h3>
-        <svg id="okMap" role="img" aria-label="Oklahoma ${race.year} ${esc(race.office)} results by county"></svg>
-        <div class="map-info" id="okInfo"></div>
-        <div class="legend" aria-hidden="true"><span>R+40</span><div class="legend-bar" style="background:${$("#legendBar").style.background}"></div><span>D+40</span></div>
+      <div class="summary" id="okSummary"></div>
+      <div class="card map-card okx-mapcard" id="okMapCard">
+        <div class="map-head">
+          <input type="search" id="okSearch" class="okx-search" list="okCountyList" placeholder="Find a county" aria-label="Find a county" autocomplete="off">
+          <datalist id="okCountyList">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+          <div class="map-tools">
+            <button type="button" class="icon-btn" id="okZoomOut" aria-label="Zoom out">−</button>
+            <button type="button" class="icon-btn" id="okZoomIn" aria-label="Zoom in">+</button>
+            <button type="button" class="icon-btn" id="okZoomReset" aria-label="Reset map"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+          </div>
+        </div>
+        <h3 class="okx-maptitle" id="okMapTitle"></h3>
+        <div class="map-wrap okx-wrap" id="okWrap">
+          <svg id="okMap" role="img"></svg>
+          <div class="tooltip" id="okTip" hidden></div>
+        </div>
+        <div class="legend okx-legend" id="okLegend" aria-hidden="true"></div>
+        <p class="okx-hint">Tap a county for its full history · pinch or scroll to zoom · tap a <span class="okx-pin-dot"></span> city for local results</p>
       </div>
-      <h3 class="group-title">All 77 counties</h3>
-      <div class="card table-card"><table>
-        <thead><tr><th>County</th><th class="num">Dem</th><th class="num">Rep</th><th class="num">Margin</th></tr></thead>
-        <tbody>${okCountyRows(race).map((c) => `<tr data-county="${c.f}"><td>${esc(c.name)}</td>
-          <td class="num">${fmt(c.v[0])}</td><td class="num">${fmt(c.v[1])}</td><td class="num">${marginLabel(marginOf(c.v))}</td></tr>`).join("")}</tbody>
-      </table></div>
-      <p class="fineprint">Source: ${esc(race.source)}.</p>
-      ${okYearRaces(race.year)}`;
-    drawOKMap(); renderOKCountyInfo();
-    const chip = el.querySelector('.race-chip[aria-pressed="true"]');
+      <div id="okCountyPanel"></div>
+      <details class="card okx-table"><summary>All 77 counties</summary><div class="table-scroll" id="okTable"></div></details>
+      <div id="okYearList"></div>`;
+    $("#okSearch").addEventListener("change", (e) => {
+      const v = e.target.value.trim().toLowerCase().replace(/ county$/, "");
+      const f = okFeatures().find((d) => d.properties.name.toLowerCase() === v);
+      if (f) { selectOKCounty(f.id, false); okZoomTo(f.id); e.target.blur(); }
+    });
+    buildOKMap();
+    updateOKMap();
+  }
+
+  function setOKRace(id) {
+    okRace = id; const r = okRaceById(id); okOffice = r.office;
+    updateOKMap();
+  }
+
+  function buildOKMap() {
+    const feats = okFeatures(), svgEl = document.getElementById("okMap");
+    if (!feats.length || !svgEl) return;
+    const b = path.bounds({ type: "FeatureCollection", features: feats }), pad = 6;
+    const [x0, y0, w, h] = [b[0][0] - pad, b[0][1] - pad, b[1][0] - b[0][0] + pad * 2, b[1][1] - b[0][1] + pad * 2];
+    const svg = d3.select(svgEl).attr("viewBox", [x0, y0, w, h].join(" "));
+    const root = svg.append("g").attr("class", "okx-root");
+    root.append("g").attr("class", "okx-counties").selectAll("path").data(feats, (d) => d.id).join("path")
+      .attr("class", "okc").attr("d", path)
+      .on("pointermove", (e, d) => { if (e.pointerType === "mouse") showOKTip(e, d.id); })
+      .on("pointerleave", () => { $("#okTip").hidden = true; })
+      .on("click", (e, d) => { $("#okTip").hidden = true; selectOKCounty(d.id, false); });
+    root.append("g").attr("class", "okx-labels").selectAll("text").data(feats, (d) => d.id).join("text")
+      .attr("transform", (d) => `translate(${path.centroid(d)})`).text((d) => d.properties.name);
+    root.append("g").attr("class", "okx-hl");
+    const pins = root.append("g").attr("class", "okx-pins").selectAll("g").data(OK_CITIES).join("g")
+      .attr("class", "okx-pin").attr("role", "button").attr("tabindex", 0)
+      .attr("aria-label", (c) => `${c.city} local results`)
+      .on("click", (e, c) => { e.stopPropagation(); okCity = c.city; okTab = "local"; renderOK(); scroller().scrollTop = 0; })
+      .on("keydown", (e, c) => { if (e.key === "Enter") { okCity = c.city; okTab = "local"; renderOK(); } })
+      .on("pointermove", (e, c) => { if (e.pointerType === "mouse") showOKCityTip(e, c); })
+      .on("pointerleave", () => { $("#okTip").hidden = true; });
+    const u = w / 100; // 1% of the map width, in map units
+    pins.append("circle").attr("r", 2 * u);
+    pins.append("circle").attr("class", "core").attr("r", 0.75 * u);
+    pins.append("text").attr("x", 2.7 * u).attr("y", 1 * u).style("font-size", `${2.9 * u}px`).style("stroke-width", `${0.7 * u}px`).text((c) => c.city);
+    const zoom = d3.zoom().scaleExtent([1, 8]).translateExtent([[x0, y0], [x0 + w, y0 + h]])
+      .on("zoom", (e) => {
+        okZoomT = e.transform; root.attr("transform", e.transform);
+        const k = e.transform.k;
+        root.select(".okx-labels").classed("show", k >= 2.2).selectAll("text").style("font-size", `${(3.1 * w / 100) / k}px`)
+          .style("stroke-width", `${(0.5 * w / 100) / k}px`);
+        root.selectAll(".okx-pin").attr("transform", (c) => `translate(${albers([c.lon, c.lat])}) scale(${1 / k})`);
+      });
+    svg.call(zoom).on("dblclick.zoom", null);
+    svgEl.__zoom_behavior = zoom; svgEl.__box = [x0, y0, w, h];
+    svg.call(zoom.transform, okZoomT || d3.zoomIdentity);
+  }
+  function okZoomBy(f) { const s = document.getElementById("okMap"); d3.select(s).transition().duration(300).call(s.__zoom_behavior.scaleBy, f); }
+  function okZoomReset() { const s = document.getElementById("okMap"); d3.select(s).transition().duration(450).call(s.__zoom_behavior.transform, d3.zoomIdentity); }
+  function okZoomTo(fips) {
+    const s = document.getElementById("okMap"), f = okFeatures().find((d) => d.id === fips);
+    if (!s || !f) return;
+    const [[a, b], [c, d]] = path.bounds(f), [x0, y0, w, h] = s.__box;
+    const k = Math.min(6, 0.45 / Math.max((c - a) / w, (d - b) / h));
+    const cx = (a + c) / 2, cy = (b + d) / 2;
+    d3.select(s).transition().duration(600).call(s.__zoom_behavior.transform,
+      d3.zoomIdentity.translate(x0 + w / 2, y0 + h / 2).scale(k).translate(-cx, -cy));
+  }
+
+  // value + color for the current view
+  function okValue(fips) {
+    const race = okRaceById(okRace), v = race.counties[fips];
+    if (!v) return null;
+    if (okView === "turnout") return { v: v[2] };
+    const m = marginOf(v);
+    if (okView === "shift") { const p = okPrevRace(race), pv = p && p.counties[fips]; return pv ? { v: m - marginOf(pv) } : null; }
+    return { v: m };
+  }
+  let okTurnoutScale = null;
+  function okColor(fips) {
+    const x = okValue(fips);
+    if (!x) return cssVar("--line");
+    if (okView === "turnout") return okTurnoutScale(x.v);
+    if (okView === "shift") return colorScale(Math.max(-0.4, Math.min(0.4, x.v * 2.5)));
+    return colorScale(x.v);
+  }
+
+  function updateOKMap() {
+    const race = okRaceById(okRace); if (!race) return;
+    const prev = okPrevRace(race);
+    if (okView === "shift" && !prev) okView = "margin";
+    // controls
+    $("#okYears").innerHTML = okRacesOf(okOffice).map((r) =>
+      `<button type="button" role="radio" data-race="${r.id}" aria-checked="${r.id === race.id}">${r.year}</button>`).join("");
+    $("#okViewSeg").querySelectorAll("button").forEach((b) => {
+      b.setAttribute("aria-checked", b.dataset.view === okView);
+      b.disabled = b.dataset.view === "shift" && !prev;
+      b.title = b.disabled ? `No earlier ${race.office} race to compare` : "";
+    });
+    $("#okPlay").disabled = okRacesOf(okOffice).length < 2;
+    // statewide summary
+    const st = race.state, demWon = st[0] > st[1];
+    const won = (p) => Object.values(race.counties).filter((v) => (p === "D" ? v[0] > v[1] : v[1] > v[0])).length;
+    $("#okSummary").innerHTML = [["Democrat", race.dem, st[0], "var(--dem)", demWon, won("D")], ["Republican", race.rep, st[1], "var(--rep)", !demWon, won("R")]].map(([p, n, v, c, w, cw]) => `
+      <div class="cand" style="--c:${c}">
+        <div class="party"><span>${p}</span>${w ? '<span class="badge">✓ Won</span>' : ""}</div>
+        <div class="name">${esc(n)}</div>
+        <div class="ev">${pct(v / st[2])}</div><div class="ev-label">${fmt(v)} votes</div>
+        <div class="pv">${cw} of 77 counties</div>
+      </div>`).join("");
+    // map title + legend
+    const viewName = { margin: "winning margin", shift: `shift since ${prev ? prev.year : ""}`, turnout: "votes cast" }[okView];
+    $("#okMapTitle").textContent = `${race.year} ${race.office} · ${viewName}`;
+    $("#okMap").setAttribute("aria-label", `Oklahoma ${race.year} ${race.office} by county, ${viewName}`);
+    const totals = Object.values(race.counties).map((v) => v[2]);
+    const lo = d3.min(totals), hi = d3.max(totals);
+    const tInterp = d3.interpolateLab(cssVar("--surface-2"), cssVar("--primary"));
+    okTurnoutScale = (n) => tInterp(0.12 + 0.88 * (Math.log(n) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)));
+    const grad = $("#legendBar").style.background;
+    $("#okLegend").innerHTML = okView === "turnout"
+      ? `<span>${fmt(lo)}</span><div class="legend-bar" style="background:linear-gradient(90deg,${d3.range(0, 1.01, 0.1).map((t) => tInterp(0.12 + 0.88 * t)).join(",")})"></div><span>${fmt(hi)} votes</span>`
+      : okView === "shift"
+        ? `<span>Shift R+16</span><div class="legend-bar" style="background:${grad}"></div><span>D+16</span>`
+        : `<span>R+40</span><div class="legend-bar" style="background:${grad}"></div><span>D+40</span>`;
+    // recolor with a short transition (animates when playing through years)
+    d3.select("#okMap").selectAll("path.okc").transition().duration(okPlayTimer ? 550 : 250)
+      .attr("fill", (d) => okColor(d.id));
+    drawOKHighlight();
+    // table
+    const rows = okCountyRows(race).map((c) => {
+      const pv = prev && prev.counties[c.f], sh = pv ? marginOf(c.v) - marginOf(pv) : null;
+      return `<tr data-county="${c.f}"${c.f === okCounty ? ' class="sel"' : ""}><td>${esc(c.name)}</td><td class="num">${pct(c.v[0] / c.v[2])}</td>
+        <td class="num">${pct(c.v[1] / c.v[2])}</td><td class="num">${marginLabel(marginOf(c.v))}</td>
+        <td class="num">${sh == null ? "—" : (sh >= 0 ? "D+" : "R+") + Math.abs(sh * 100).toFixed(1)}</td><td class="num">${fmt(c.v[2])}</td></tr>`;
+    }).join("");
+    $("#okTable").innerHTML = `<table><thead><tr><th>County</th><th class="num">Dem</th><th class="num">Rep</th><th class="num">Margin</th>
+      <th class="num">Shift</th><th class="num">Votes</th></tr></thead><tbody>${rows}</tbody></table>`;
+    renderOKCountyPanel();
+    if (!okPlayTimer) $("#okYearList").innerHTML = okYearRaces(race.year);
+    const chip = $("#okYears").querySelector('[aria-checked="true"]');
     if (chip) chip.scrollIntoView({ block: "nearest", inline: "center" });
   }
+
+  function drawOKHighlight() {
+    const f = okCounty ? okFeatures().filter((d) => d.id === okCounty) : [];
+    d3.select("#okMap .okx-hl").selectAll("path").data(f).join("path").attr("class", "hl").attr("d", path);
+    d3.select("#okMap").selectAll("path.okc").classed("dim", (d) => !!okCounty && d.id !== okCounty);
+  }
+  function selectOKCounty(fips, scroll) {
+    okCounty = fips; drawOKHighlight(); renderOKCountyPanel();
+    $("#okTable").querySelectorAll("tr[data-county]").forEach((tr) => tr.classList.toggle("sel", tr.dataset.county === fips));
+    if (scroll) { okZoomTo(fips); scrollToOKMap(); }
+  }
+
+  function okTipHTML(fips) {
+    const race = okRaceById(okRace), v = race.counties[fips], x = okValue(fips);
+    let line;
+    if (!v) line = "No data";
+    else if (okView === "turnout") line = `${fmt(v[2])} votes cast`;
+    else if (okView === "shift") line = x ? `Shifted ${(x.v >= 0 ? "D+" : "R+") + Math.abs(x.v * 100).toFixed(1)} since ${okPrevRace(race).year}` : "No earlier race";
+    else line = `${marginLabel(marginOf(v))} · ${fmt(v[2])} votes`;
+    return `<div class="tt-title">${esc(okName(fips))} County</div>` + (v ? `
+      <div class="tt-row"><span class="sw" style="--c:var(--dem)"></span>${esc(race.dem)}<span class="v">${pct(v[0] / v[2])}</span></div>
+      <div class="tt-row"><span class="sw" style="--c:var(--rep)"></span>${esc(race.rep)}<span class="v">${pct(v[1] / v[2])}</span></div>` : "") +
+      `<div class="tt-margin">${line}</div>`;
+  }
+  function placeOKTip(e, html) {
+    const tip = $("#okTip"), r = $("#okWrap").getBoundingClientRect();
+    tip.innerHTML = html; tip.hidden = false;
+    let x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+    if (x + tip.offsetWidth > r.width) x = Math.max(4, x - tip.offsetWidth - 28);
+    if (y + tip.offsetHeight > r.height) y = Math.max(4, y - tip.offsetHeight - 28);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function showOKTip(e, fips) { placeOKTip(e, okTipHTML(fips)); }
+  function showOKCityTip(e, c) { placeOKTip(e, `<div class="tt-title">${esc(c.city)}</div><div class="tt-margin">Click for mayor and city council results</div>`); }
+
+  let okHistChart = null;
+  function renderOKCountyPanel() {
+    const el = $("#okCountyPanel"); if (!el) return;
+    if (okHistChart) { okHistChart.destroy(); okHistChart = null; }
+    if (!okCounty) { el.innerHTML = ""; return; }
+    const race = okRaceById(okRace), v = race.counties[okCounty], prev = okPrevRace(race);
+    const pv = prev && prev.counties[okCounty], name = okName(okCounty);
+    const hist = state.okHist.races.filter((r) => r.counties[okCounty]).sort((a, b) => b.year - a.year || a.office.localeCompare(b.office));
+    const city = OK_CITIES.find((c) => c.county === okCounty);
+    const sh = v && pv ? marginOf(v) - marginOf(pv) : null;
+    const row = (label, n, tot, c) => `<div class="bar-row" style="--c:${c}"><span class="label">${label}</span><span class="val">${pct(n / tot)} · ${fmt(n)}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(n / tot) * 100}%"></div></div></div>`;
+    el.innerHTML = `
+      <div class="card okx-county">
+        <div class="race-head"><div><p class="eyebrow">${race.year} ${esc(race.office)}</p><h4 class="okx-cname">${esc(name)} County</h4></div>
+          <button type="button" class="icon-btn" id="okCountyClose" aria-label="Clear county">✕</button></div>
+        ${v ? row(esc(race.dem) + " (D)", v[0], v[2], "var(--dem)") + row(esc(race.rep) + " (R)", v[1], v[2], "var(--rep)") +
+          (v[2] - v[0] - v[1] > 0 ? row("Others", v[2] - v[0] - v[1], v[2], "var(--ink-3)") : "") : '<p class="race-pending">No data for this race.</p>'}
+        <div class="okx-stats">
+          <div><b>${v ? marginLabel(marginOf(v)) : "—"}</b><span>margin</span></div>
+          <div><b>${sh == null ? "—" : (sh >= 0 ? "D+" : "R+") + Math.abs(sh * 100).toFixed(1)}</b><span>${prev ? "shift since " + prev.year : "shift"}</span></div>
+          <div><b>${v ? fmt(v[2]) : "—"}</b><span>votes cast</span></div>
+        </div>
+        ${city ? `<button type="button" class="btn btn-primary btn-block okx-citybtn" data-city-go="${esc(city.city)}">${esc(city.city)} mayor &amp; council results ›</button>` : ""}
+        <h4 class="card-title okx-sub">How ${esc(name)} County has voted</h4>
+        <div class="chart-box chart-sm"><canvas id="okHistChart" aria-label="${esc(name)} County margins over time"></canvas></div>
+        <ul class="okx-history">${hist.map((r) => {
+          const m = marginOf(r.counties[okCounty]);
+          return `<li><button type="button" data-race="${r.id}" aria-pressed="${r.id === race.id}"><span class="y">${r.year}</span><span class="o">${esc(r.office)}</span>
+            <span class="m" style="--c:${m >= 0 ? "var(--dem)" : "var(--rep)"}"><i></i>${marginLabel(m)}</span></button></li>`;
+        }).join("")}</ul>
+      </div>`;
+    $("#okCountyClose").onclick = () => { okCounty = null; drawOKHighlight(); renderOKCountyPanel();
+      $("#okTable").querySelectorAll("tr.sel").forEach((t) => t.classList.remove("sel")); };
+    // history chart: one line per office, points colored by winning party
+    const years = [...new Set(state.okHist.races.map((r) => r.year))].sort();
+    const offColor = { President: cssVar("--ink"), Governor: cssVar("--accent"), "U.S. Senate": cssVar("--brand-blue") || cssVar("--primary") };
+    const dem = cssVar("--dem"), rep = cssVar("--rep");
+    const datasets = OK_OFFICES.filter((o) => okRacesOf(o).length).map((o) => {
+      const data = years.map((y) => { const r = state.okHist.races.find((x) => x.office === o && x.year === y); const cv = r && r.counties[okCounty];
+        return cv ? +(marginOf(cv) * 100).toFixed(1) : null; });
+      return { label: o, data, spanGaps: true, borderColor: offColor[o], backgroundColor: offColor[o], borderWidth: 2, tension: 0.25,
+        borderDash: o === "U.S. Senate" ? [5, 4] : [], pointRadius: data.map((d, i) => (d == null ? 0 : (years[i] === race.year && o === race.office ? 7 : 4))),
+        pointBackgroundColor: data.map((d) => (d >= 0 ? dem : rep)), pointBorderColor: cssVar("--surface"), pointBorderWidth: 2 };
+    });
+    okHistChart = new Chart($("#okHistChart"), {
+      type: "line", data: { labels: years, datasets },
+      options: baseOptions({
+        interaction: { mode: "nearest", intersect: false },
+        plugins: {
+          legend: { labels: { generateLabels: (ch) => ch.data.datasets.map((d, i) => ({ text: d.label, fillStyle: d.borderColor, strokeStyle: d.borderColor,
+            lineWidth: 0, pointStyle: "rectRounded", hidden: !ch.isDatasetVisible(i), datasetIndex: i, fontColor: cssVar("--ink-2") })) } },
+          tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${marginLabel(c.parsed.y / 100)}` } } },
+        scales: { y: { ticks: { callback: (t) => (t === 0 ? "Even" : (t > 0 ? "D+" : "R+") + Math.abs(t)) },
+          grid: { color: (c) => (c.tick.value === 0 ? cssVar("--ink-3") : cssVar("--line")) } } },
+        onClick: (e, els) => { if (!els.length) return; const el0 = els[0]; const o = datasets[el0.datasetIndex].label, y = years[el0.index];
+          const r = state.okHist.races.find((x) => x.office === o && x.year === y); if (r) { stopOKPlay(); okOffice = o; setOKRace(r.id); } }
+      })
+    });
+  }
+
+  function startOKPlay() {
+    const rs = okRacesOf(okOffice); if (rs.length < 2) return;
+    let i = rs.findIndex((r) => r.id === okRace);
+    if (i === rs.length - 1) i = -1;
+    $("#okPlay").textContent = "❚❚"; $("#okPlay").setAttribute("aria-label", "Pause");
+    const step = () => {
+      i += 1;
+      if (i >= rs.length) { stopOKPlay(); updateOKMap(); return; }
+      okRace = rs[i].id; updateOKMap();
+    };
+    step();
+    okPlayTimer = setInterval(step, 1500);
+  }
+  function stopOKPlay() {
+    if (okPlayTimer) { clearInterval(okPlayTimer); okPlayTimer = null; }
+    const b = document.getElementById("okPlay");
+    if (b) { b.textContent = "▶"; b.setAttribute("aria-label", "Play through the years"); }
+  }
+
   function okYearRaces(year) {
     const Y = state.okYears && state.okYears.years.find((y) => y.year === year);
     if (!Y || !Y.groups.length) return "";
@@ -700,32 +985,6 @@
     return Object.entries(race.counties).map(([f, v]) => ({ f, v, name: names[f] || f }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
-  function drawOKMap() {
-    const race = state.okHist && state.okHist.races.find((r) => r.id === okRace);
-    const feats = okFeatures(), svgEl = document.getElementById("okMap");
-    if (!race || !feats.length || !svgEl) return;
-    const b = path.bounds({ type: "FeatureCollection", features: feats });
-    const pad = 4;
-    const o = d3.select(svgEl).attr("viewBox", [b[0][0] - pad, b[0][1] - pad, b[1][0] - b[0][0] + pad * 2, b[1][1] - b[0][1] + pad * 2].join(" "));
-    o.selectAll("path.okc").data(feats, (d) => d.id).join((en) => en.append("path").attr("class", "okc").attr("d", path)
-        .on("click", (e, d) => { okCounty = d.id; drawOKMap(); renderOKCountyInfo(); })
-        .on("pointermove", (e, d) => { if (e.pointerType === "mouse") { okCounty = d.id; drawOKMap(); renderOKCountyInfo(); } }))
-      .attr("fill", (d) => colorScale(marginOf(race.counties[d.id])))
-      .classed("sel", (d) => d.id === okCounty);
-    o.selectAll("path.okc.sel").raise();
-  }
-  function renderOKCountyInfo() {
-    const race = state.okHist && state.okHist.races.find((r) => r.id === okRace), box = $("#okInfo");
-    if (!race || !box) return;
-    const v = okCounty && race.counties[okCounty];
-    if (!v) { box.innerHTML = "Tap a county to see how it voted."; return; }
-    const name = (okFeatures().find((d) => d.id === okCounty) || { properties: { name: okCounty } }).properties.name;
-    box.innerHTML = `<div class="mi-head"><b>${esc(name)} County</b><span>${marginLabel(marginOf(v))}</span></div>
-      <div class="tt-row"><span class="sw" style="--c:var(--dem)"></span>${esc(race.dem)} (D)<span class="v">${fmt(v[0])} · ${pct(v[0] / v[2])}</span></div>
-      <div class="tt-row"><span class="sw" style="--c:var(--rep)"></span>${esc(race.rep)} (R)<span class="v">${fmt(v[1])} · ${pct(v[1] / v[2])}</span></div>
-      <div class="tt-margin">${fmt(v[2])} total votes${v[2] - v[0] - v[1] > 0 ? ` · ${fmt(v[2] - v[0] - v[1])} for others` : ""}</div>`;
-  }
-
   function renderOKNow() {
     const ok = state.ok, el = $("#okBody");
     if (!ok) { el.innerHTML = '<p class="race-pending">Oklahoma results could not be loaded.</p>'; return; }

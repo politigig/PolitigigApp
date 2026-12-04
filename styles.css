@@ -372,3 +372,61 @@ details.districts summary { cursor: pointer; font-weight: 650; font-size: .88rem
 .update-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .update-note strong { display: block; font-size: .95rem; }
 .update-note p { margin: 2px 0 0; font-size: .85rem; color: var(--ink-2); }
+
+/* ---------- Oklahoma interactive map ---------- */
+.okx-controls { display: grid; gap: 10px; padding: 12px; }
+.okx-controls .seg { width: 100%; min-width: 0; }
+.okx-controls .seg button { flex: 1 1 0; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; }
+.okx-controls .seg button:disabled { opacity: .4; cursor: not-allowed; }
+.okx-timeline { display: flex; gap: 8px; align-items: center; }
+.okx-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--primary); color: var(--primary-ink);
+  font-size: .9rem; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
+.okx-play:disabled { opacity: .4; cursor: not-allowed; }
+.okx-play:active { transform: scale(.94); }
+.okx-years { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.okx-years::-webkit-scrollbar { display: none; }
+.okx-years button { flex: 1 0 auto; min-width: 54px; min-height: 40px; border: 0; border-radius: 10px; background: var(--surface-2);
+  color: var(--ink-2); font-weight: 700; font-size: .88rem; cursor: pointer; }
+.okx-years button[aria-checked="true"] { background: var(--ink); color: var(--surface); }
+.okx-mapcard .map-head { gap: 8px; }
+.okx-search { flex: 1; min-width: 0; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); padding: 0 12px; font: inherit; font-size: .88rem; }
+.okx-maptitle { font-size: .92rem; font-weight: 700; margin: 4px 6px 6px; }
+.okx-wrap { touch-action: none; }
+#okMap { width: 100%; height: auto; display: block; cursor: grab; }
+#okMap path.okc { stroke: var(--map-stroke); stroke-width: .5; cursor: pointer; vector-effect: non-scaling-stroke; transition: opacity .2s; }
+#okMap path.okc.dim { opacity: .55; }
+#okMap .okx-hl path.hl { fill: none; stroke: var(--ink); stroke-width: 2.6; vector-effect: non-scaling-stroke; pointer-events: none; }
+#okMap .okx-labels text { display: none; text-anchor: middle; dominant-baseline: middle; fill: #fff; font-weight: 700; pointer-events: none;
+  paint-order: stroke; stroke: rgba(0,0,0,.5); }
+#okMap .okx-labels.show text { display: block; }
+.okx-pin { cursor: pointer; }
+.okx-pin circle { fill: var(--surface); stroke: var(--ink); stroke-width: 1.6px; vector-effect: non-scaling-stroke; }
+.okx-pin circle.core { fill: var(--accent); stroke: none; }
+.okx-pin text { font-weight: 800; fill: var(--ink); paint-order: stroke; stroke: var(--surface); }
+.okx-pin:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
+.okx-legend { padding-top: 6px; }
+.okx-hint { font-size: .74rem; color: var(--ink-3); margin: 8px 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.okx-pin-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); margin: 0 3px; }
+.okx-county { padding: 16px; }
+.okx-cname { font-size: 1.3rem; font-weight: 800; margin: 0; }
+.okx-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.okx-stats div { background: var(--surface-2); border-radius: 12px; padding: 10px; text-align: center; }
+.okx-stats b { display: block; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.okx-stats span { font-size: .7rem; color: var(--ink-3); }
+.okx-citybtn { margin: 4px 0 6px; min-height: 44px; font-size: .92rem; }
+.okx-sub { margin-top: 14px; }
+.okx-history { list-style: none; margin: 10px 0 0; padding: 0; }
+.okx-history li + li { border-top: 1px solid var(--line); }
+.okx-history button { width: 100%; display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; padding: 10px 4px;
+  background: none; border: 0; color: var(--ink); text-align: left; cursor: pointer; font-size: .88rem; }
+.okx-history button[aria-pressed="true"] { background: var(--surface-2); border-radius: 10px; }
+.okx-history .y { font-weight: 800; }
+.okx-history .o { color: var(--ink-2); }
+.okx-history .m { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+.okx-history .m i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.okx-table summary { cursor: pointer; font-weight: 700; padding: 4px 2px; }
+.okx-table { padding: 12px; }
+.okx-table .table-scroll { max-height: 420px; overflow: auto; margin-top: 8px; }
+.okx-table tr.sel td { background: var(--surface-2); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { #okMap path.okc { transition: none; } }
