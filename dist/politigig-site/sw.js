@@ -7,7 +7,7 @@
  * - Offline mode (switch in Account): when on, nothing is fetched from the network at all.
  * Bump CACHE whenever files change so installed apps pick up the new version.
  */
-const CACHE = "politigig-v24";
+const CACHE = "politigig-v25";
 const TILE_CACHE = "politigig-tiles";
 const SETTINGS = "politigig-settings"; // stores the Offline mode switch (survives service worker restarts)
 const OFFLINE_FLAG = "/__politigig/offline-mode";
